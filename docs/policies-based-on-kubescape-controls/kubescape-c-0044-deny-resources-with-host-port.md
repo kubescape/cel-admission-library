@@ -19,7 +19,11 @@ Workloads (like pod, deployment, etc) that contain a container with hostport. Th
 * StatefulSet
 
 ## What does this policy do:
-This Policy checks for every container and init container in the workload if `port.hostPort` is `not set or 0`. If `port.hostPort` is set to a non-zero value, the resource is denied from being deployed in the cluster.
+This policy denies resources with a nonzero `hostPort` in a regular or init container port declaration. For Pods without host networking and for workload templates, containers with no ports, only `containerPort`, or `hostPort: 0` pass this check.
+
+For a Pod with `spec.hostNetwork: true`, the Kubernetes API server defaults an omitted or zero `hostPort` to the declared `containerPort` on regular and init containers. The policy therefore denies a host-networked Pod with a nonzero `containerPort` even when `hostPort` is omitted or set to `0`. A host-networked Pod with no port declarations passes this check. See the [Kubernetes Pod API reference](https://kubernetes.io/docs/reference/kubernetes-api/core/pod-v1/#PodSpec).
+
+Kubernetes applies this default before evaluating Pod admission. A workload template, such as a Deployment or CronJob template, may pass this check with `hostNetwork: true` and only `containerPort` set, while the Pods created from it are denied if the policy also applies to those Pods.
 
 Ephemeral containers (added with `kubectl debug`) are not checked, because the Kubernetes API does not allow ports on ephemeral containers and rejects them before this policy runs. This policy also does not match the `pods/ephemeralcontainers` subresource, so it does not evaluate requests that add an ephemeral debug container to a Pod, even when the Pod's existing containers use `hostPort`.
 
