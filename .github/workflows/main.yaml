@@ -11,6 +11,19 @@ on:
       - '.github/workflow/release.yaml'
 
 jobs:
+  test-policy-expressions:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/setup-go@v7
+      with:
+        go-version-file: tools/celcli/go.mod
+        cache-dependency-path: tools/celcli/go.sum
+    - name: Test CEL policy expressions
+      working-directory: tools/celcli
+      # Policy manifests are outside the Go module.
+      run: go test -count=1 -v ./...
+
   test-all-policies:
     runs-on: ubuntu-latest
     steps:
