@@ -45,9 +45,9 @@
         ]
     },
     {
-        "name": "RoleBinding granting the default ServiceAccount but carrying the bootstrap label is allowed, that is how Kubernetes marks its own bindings",
+        "name": "RoleBinding granting the default ServiceAccount is denied even with the bootstrap label",
         "template": "role-binding.yaml",
-        "expected": "pass",
+        "expected": "fail",
         "field_change_list": [
             "subjects=[{\"kind\": \"ServiceAccount\", \"name\": \"default\", \"namespace\": \"default\"}]",
             "metadata.labels={\"admission-policy-test\": \"abc\", \"kubernetes.io/bootstrapping\": \"rbac-defaults\"}"
@@ -76,9 +76,9 @@
         "expected": "pass"
     },
     {
-        "name": "ClusterRoleBinding granting the default ServiceAccount but carrying the bootstrap label is allowed",
+        "name": "ClusterRoleBinding granting the default ServiceAccount is denied even with the bootstrap label",
         "template": "cluster-role-binding.yaml",
-        "expected": "pass",
+        "expected": "fail",
         "field_change_list": [
             "subjects=[{\"kind\": \"ServiceAccount\", \"name\": \"default\", \"namespace\": \"default\"}]",
             "metadata.labels={\"admission-policy-test\": \"abc\", \"kubernetes.io/bootstrapping\": \"rbac-defaults\"}"
@@ -144,6 +144,47 @@
         "expected": "pass",
         "field_change_list": [
             "subjects=[{\"kind\": \"User\", \"name\": \"system:serviceaccount:test-namespace:my-app\", \"apiGroup\": \"rbac.authorization.k8s.io\"}]"
+        ]
+    },
+    {
+        "name": "RoleBinding granting the all-ServiceAccounts group is blocked",
+        "template": "role-binding.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "subjects=[{\"kind\": \"Group\", \"name\": \"system:serviceaccounts\", \"apiGroup\": \"rbac.authorization.k8s.io\"}]"
+        ]
+    },
+    {
+        "name": "RoleBinding granting the ServiceAccounts group from another namespace is blocked",
+        "template": "role-binding.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "metadata.namespace=test-namespace",
+            "subjects=[{\"kind\": \"Group\", \"name\": \"system:serviceaccounts:default\", \"apiGroup\": \"rbac.authorization.k8s.io\"}]"
+        ]
+    },
+    {
+        "name": "ClusterRoleBinding granting the all-ServiceAccounts group is blocked",
+        "template": "cluster-role-binding.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "subjects=[{\"kind\": \"Group\", \"name\": \"system:serviceaccounts\", \"apiGroup\": \"rbac.authorization.k8s.io\"}]"
+        ]
+    },
+    {
+        "name": "ClusterRoleBinding granting a namespace ServiceAccounts group is blocked",
+        "template": "cluster-role-binding.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "subjects=[{\"kind\": \"Group\", \"name\": \"system:serviceaccounts:test-namespace\", \"apiGroup\": \"rbac.authorization.k8s.io\"}]"
+        ]
+    },
+    {
+        "name": "RoleBinding granting an unrelated group is allowed",
+        "template": "role-binding.yaml",
+        "expected": "pass",
+        "field_change_list": [
+            "subjects=[{\"kind\": \"Group\", \"name\": \"developers\", \"apiGroup\": \"rbac.authorization.k8s.io\"}]"
         ]
     }
 ]

@@ -46,4 +46,32 @@ jobs:
         pip install -r requirements.txt
         python3 -m unittest discover -s scripts -p 'test_*.py'
         ./scripts/run-all-control-tests.sh
+    - name: Test C-0225 namespace provisioning
+      run: |
+        kubectl create -f controls/C-0225/default-serviceaccount-mutation.yaml
+        kubectl create -f controls/C-0225/policy.yaml
+        kubectl create -f - <<'EOF'
+        apiVersion: admissionregistration.k8s.io/v1
+        kind: ValidatingAdmissionPolicyBinding
+        metadata:
+          name: c0225-provisioning-test
+        spec:
+          policyName: kubescape-c-0225-deny-default-service-account-rbac-and-automount
+          validationActions: [Deny]
+        EOF
+        # Confirm the validating binding is active before the controller creates the account.
+        for attempt in {1..30}; do
+          if ! output=$(kubectl -n default patch serviceaccount default --dry-run=server \
+                --type=merge -p '{"automountServiceAccountToken":true}' 2>&1); then
+            break
+          fi
+          sleep 1
+        done
+        printf '%s\n' "$output"
+        [[ "$output" == *"with binding 'c0225-provisioning-test' denied request"* &&
+           "$output" == *"Set automountServiceAccountToken to false."* ]]
+        kubectl create namespace c0225-provisioning
+        kubectl -n c0225-provisioning wait --for=create serviceaccount/default --timeout=30s
+        kubectl -n c0225-provisioning wait --for=jsonpath='{.automountServiceAccountToken}'=false \
+          serviceaccount/default --timeout=30s
 
