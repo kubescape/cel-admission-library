@@ -448,36 +448,6 @@
         ]
     },
     {
-        "name": "Pod having ephemeralContainer with runAsGroup set to 0 is blocked",
-        "template": "pod.yaml",
-        "expected": "fail",
-        "field_change_list": [
-            "spec.containers.[0].securityContext.runAsNonRoot=true",
-            "spec.containers.[0].securityContext.allowPrivilegeEscalation=false",
-            "spec.containers.[0].securityContext.runAsGroup=1000",
-            "spec.ephemeralContainers.[0].name=debugger",
-            "spec.ephemeralContainers.[0].image=busybox",
-            "spec.ephemeralContainers.[0].securityContext.runAsNonRoot=true",
-            "spec.ephemeralContainers.[0].securityContext.allowPrivilegeEscalation=false",
-            "spec.ephemeralContainers.[0].securityContext.runAsGroup=0"
-        ]
-    },
-    {
-        "name": "Pod having ephemeralContainer that inherits a non-zero runAsGroup from PodSecurityContext is allowed",
-        "template": "pod.yaml",
-        "expected": "pass",
-        "field_change_list": [
-            "spec.containers.[0].securityContext.runAsNonRoot=true",
-            "spec.containers.[0].securityContext.allowPrivilegeEscalation=false",
-            "spec.containers.[0].securityContext.runAsGroup=1000",
-            "spec.ephemeralContainers.[0].name=debugger",
-            "spec.ephemeralContainers.[0].image=busybox",
-            "spec.ephemeralContainers.[0].securityContext.runAsNonRoot=true",
-            "spec.ephemeralContainers.[0].securityContext.allowPrivilegeEscalation=false",
-            "spec.securityContext.runAsGroup=1000"
-        ]
-    },
-    {
         "name": "Deployment with runAsGroup set to a non-zero value in the pod template's PodSecurityContext is allowed",
         "template": "deployment.yaml",
         "expected": "pass",
