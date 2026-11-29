@@ -71,178 +71,202 @@ try:
             raise Exception('resize must be an object with field_change_list and optionally template')
         if connect and resize:
             raise Exception('a test cannot use both connect and resize')
-        namespace_args = ['-n', 'test-namespace'] if connect or resize else []
+        creates_object = bool(connect or resize)
+        namespace_args = ['-n', 'test-namespace'] if creates_object else []
 
         print('-'*120)
         print('Running test: ' + name)
 
-        # Generate temporary file name for the output file with tempfile
-        with tempfile.NamedTemporaryFile() as temp_file:
-            test_object_yaml = temp_file.name
-
-        # Run the change yaml field script
-        if len(field_change_list) > 0:
-            print('Changing fields: ' + str(field_change_list))
-            subprocess.check_call([python_executable, os.path.join(SCRIPTS_DIR, 'change-yaml-field.py'), '-i', os.path.join(TEST_RESOURCES_DIR, template), '-o', test_object_yaml] + field_change_list)
-        else:
-            subprocess.check_call(['cp', os.path.join(TEST_RESOURCES_DIR, template), test_object_yaml])
-        print('Generated test object: ' + test_object_yaml)
-
-        # Generate temporary file name for the binding file with tempfile
-        with tempfile.NamedTemporaryFile() as temp_file:
-            policy_bind_temp_file_name = temp_file.name
-        # Create the policy binding file
-        policy_name = policy['metadata']['name']
-        policy_bind_change_list = ['spec.policyName=' + policy_name, 'metadata.name=' + policy_name + '-binding']
-        if not test.get('omit_param_ref', False):
-            policy_bind_change_list.append('spec.paramRef.name=' + policy_name + '-params')
-        subprocess.check_call([python_executable, os.path.join(SCRIPTS_DIR, 'change-yaml-field.py'), '-i', os.path.join(TEST_RESOURCES_DIR, binding_template), '-o', policy_bind_temp_file_name] + policy_bind_change_list)
-        print('Generated policy binding: ' + policy_bind_temp_file_name)
-
-        # Create parameter file
-        with tempfile.NamedTemporaryFile() as temp_file:
-            param_file_name = temp_file.name
-        param_file_change_list = ['metadata.name=' + policy_name + '-params']
-        subprocess.check_call([python_executable, os.path.join(SCRIPTS_DIR, 'change-yaml-field.py'), '-i', os.path.join(TEST_RESOURCES_DIR, param_template), '-o', param_file_name] + param_file_change_list)
-        print('Generated parameter file: ' + param_file_name)
-
-
-        # Run kubectl apply on the policy and policy binding
-        subprocess.check_call(['kubectl', 'apply', '-f', param_file_name])
-        subprocess.check_call(['kubectl', 'apply', '-f', policy_bind_temp_file_name])
-        subprocess.check_call(['kubectl', 'apply', '-f', 'policy.yaml'])
-
-        time.sleep(1)
-
-        # CONNECT and resize tests can create a live Pod. Only delete it if
-        # this test created it.
-        object_existed = namespace_args and subprocess.call(
-            ['kubectl', 'get'] + namespace_args + ['-f', test_object_yaml],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-        ) == 0
-
-        if connect:
-            # CONNECT requests (pods/exec, pods/attach, pods/portforward) can't
-            # be dry-run: create the Pod in the test namespace and send the
-            # request to its subresource. Without a running container the
-            # request still fails after admission, so only the policy decision
-            # counts: the request is denied when the error names the policy.
-            if connect not in CONNECT_QUERIES:
-                raise Exception('unsupported connect subresource "' + str(connect) + '"')
-            with open(test_object_yaml, 'r') as f:
-                pod_name = yaml.load(f, Loader=yaml.FullLoader)['metadata']['name']
-            # A new namespace gets its default ServiceAccount a moment after
-            # creation, and Pod admission rejects the Pod until it exists.
-            for attempt in range(30):
-                if subprocess.call(['kubectl', 'apply'] + namespace_args + ['-f', test_object_yaml]) == 0:
-                    break
-                time.sleep(1)
-            else:
-                raise Exception('could not create ' + pod_name + ' in test-namespace')
-            path = '/api/v1/namespaces/test-namespace/pods/' + pod_name + '/' + connect + '?' + CONNECT_QUERIES[connect]
-            proc = subprocess.run(
-                ['kubectl', 'create', '--raw', path, '-f', os.devnull, '--request-timeout=30s'],
-                capture_output=True, text=True
-            )
-            result = 1 if policy_name in proc.stderr else 0
-        elif resize:
-            # In-place resize goes through the pods/resize subresource: the Pod
-            # has to exist first, and only its container resources may change.
-            # Create the Pod from the test object, then PATCH the resources of
-            # the object built from the resize template onto that subresource.
-            with open(test_object_yaml, 'r') as f:
-                pod_name = yaml.load(f, Loader=yaml.FullLoader)['metadata']['name']
-            for attempt in range(30):
-                if subprocess.call(['kubectl', 'apply'] + namespace_args + ['-f', test_object_yaml]) == 0:
-                    break
-                time.sleep(1)
-            else:
-                raise Exception('could not create ' + pod_name + ' in test-namespace')
-
-            resize_template = resize.get('template', template)
-            with tempfile.NamedTemporaryFile() as temp_file:
-                resize_object_yaml = temp_file.name
-            resize_change_list = resize.get('field_change_list', [])
-            if len(resize_change_list) > 0:
-                subprocess.check_call([python_executable, os.path.join(SCRIPTS_DIR, 'change-yaml-field.py'), '-i', os.path.join(TEST_RESOURCES_DIR, resize_template), '-o', resize_object_yaml] + resize_change_list)
-            else:
-                subprocess.check_call(['cp', os.path.join(TEST_RESOURCES_DIR, resize_template), resize_object_yaml])
-            with open(resize_object_yaml, 'r') as f:
-                resize_object = yaml.load(f, Loader=yaml.FullLoader)
-            # A strategic merge patch keeps the untouched fields of every
-            # container, so only the resources built above reach the server.
-            patch = {'spec': {}}
-            for container_field in ('containers', 'initContainers'):
-                containers = [c for c in resize_object['spec'].get(container_field, []) if 'resources' in c]
-                if len(containers) > 0:
-                    patch['spec'][container_field] = [{'name': c['name'], 'resources': c['resources']} for c in containers]
-            patch_file = resize_object_yaml + '.json'
-            with open(patch_file, 'w') as f:
-                json.dump(patch, f)
-            proc = subprocess.run(
-                ['kubectl', 'patch', 'pod', pod_name] + namespace_args + ['--subresource', 'resize', '--type', 'strategic', '--patch-file', patch_file, '--request-timeout=30s'],
-                capture_output=True, text=True
-            )
-            os.remove(patch_file)
-            result = proc.returncode
-        else:
-            # Run kubectl apply on the test object and capture output
-            proc = subprocess.run(
-                ['kubectl', '--dry-run=server', 'apply', '-f', test_object_yaml],
-                capture_output=True, text=True
-            )
-            result = proc.returncode
-
+        test_object_yaml = None
+        policy_bind_temp_file_name = None
+        param_file_name = None
+        resize_object_yaml = None
+        patch_file = None
+        param_applied = False
+        binding_applied = False
+        policy_applied = False
+        object_existed = False
+        object_apply_attempted = False
         test_passed = False
-        valid_expected = {'pass', 'fail', 'warn'}
-        if expected not in valid_expected:
-            print(colored('Test failed: unsupported expected value "' + str(expected) + '"','red'))
-        elif expected == 'pass' and result != 0:
-            print(colored('Test failed: expected to pass but failed','red'))
-            print(proc.stderr)
-        elif expected == 'fail' and result == 0:
-            print(colored('Test failed: expected to fail but passed','red'))
-        elif expected == 'fail' and result != 0 and policy_name not in proc.stderr:
-            print(colored('Test failed: expected VAP denial from "' + policy_name + '" but got different error','red'))
-            print(proc.stderr)
-        elif expected == 'warn' and result != 0:
-            print(colored('Test failed: expected to pass with a warning but failed','red'))
-            print(proc.stderr)
-        elif expected == 'warn' and result == 0 and policy_name not in proc.stderr:
-            print(colored('Test failed: expected VAP warning from "' + policy_name + '" but none was emitted','red'))
-            print(proc.stderr)
-        else:
-            test_passed = True
-            print(colored('Test passed!','green'))
 
-        print(colored('Cleaning up...', 'yellow'))
-        # Run kubectl delete on the policy and policy binding. Each delete runs even
-        # if an earlier one fails, so a failed delete can't leave the rest behind.
-        cleanup_commands = [
-            ['kubectl', 'delete', '-f', 'policy.yaml'],
-            ['kubectl', 'delete', '-f', policy_bind_temp_file_name],
-            ['kubectl', 'delete', '-f', param_file_name],
-        ]
-        for command in cleanup_commands:
-            subprocess.call(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            # Generate temporary file name for the output file with tempfile
+            with tempfile.NamedTemporaryFile() as temp_file:
+                test_object_yaml = temp_file.name
 
-        if namespace_args and not object_existed:
-            # Wait for this test's Pod to disappear before reusing its name.
-            subprocess.check_call(
-                ['kubectl', 'delete'] + namespace_args
-                + ['-f', test_object_yaml, '--ignore-not-found', '--wait=true', '--timeout=360s']
-            )
-
-        if not test_passed:
-            if not DONT_CLEANUP:
-                os.remove(policy_bind_temp_file_name)
-                os.remove(test_object_yaml)
-                os.remove(param_file_name)
-                print(colored('Done ', 'yellow'))
+            # Run the change yaml field script
+            if len(field_change_list) > 0:
+                print('Changing fields: ' + str(field_change_list))
+                subprocess.check_call([python_executable, os.path.join(SCRIPTS_DIR, 'change-yaml-field.py'), '-i', os.path.join(TEST_RESOURCES_DIR, template), '-o', test_object_yaml] + field_change_list)
             else:
+                subprocess.check_call(['cp', os.path.join(TEST_RESOURCES_DIR, template), test_object_yaml])
+            print('Generated test object: ' + test_object_yaml)
+
+            # Generate temporary file name for the binding file with tempfile
+            with tempfile.NamedTemporaryFile() as temp_file:
+                policy_bind_temp_file_name = temp_file.name
+            # Create the policy binding file
+            policy_name = policy['metadata']['name']
+            policy_bind_change_list = ['spec.policyName=' + policy_name, 'metadata.name=' + policy_name + '-binding']
+            if not test.get('omit_param_ref', False):
+                policy_bind_change_list.append('spec.paramRef.name=' + policy_name + '-params')
+            subprocess.check_call([python_executable, os.path.join(SCRIPTS_DIR, 'change-yaml-field.py'), '-i', os.path.join(TEST_RESOURCES_DIR, binding_template), '-o', policy_bind_temp_file_name] + policy_bind_change_list)
+            print('Generated policy binding: ' + policy_bind_temp_file_name)
+
+            # Create parameter file
+            with tempfile.NamedTemporaryFile() as temp_file:
+                param_file_name = temp_file.name
+            param_file_change_list = ['metadata.name=' + policy_name + '-params']
+            subprocess.check_call([python_executable, os.path.join(SCRIPTS_DIR, 'change-yaml-field.py'), '-i', os.path.join(TEST_RESOURCES_DIR, param_template), '-o', param_file_name] + param_file_change_list)
+            print('Generated parameter file: ' + param_file_name)
+
+            # Run kubectl apply on the policy and policy binding
+            param_applied = True
+            subprocess.check_call(['kubectl', 'apply', '-f', param_file_name])
+            binding_applied = True
+            subprocess.check_call(['kubectl', 'apply', '-f', policy_bind_temp_file_name])
+            policy_applied = True
+            subprocess.check_call(['kubectl', 'apply', '-f', 'policy.yaml'])
+
+            time.sleep(1)
+
+            # Only connect and resize tests create a live Pod in test-namespace; the
+            # others apply with --dry-run=server. Preserve any object that already
+            # existed in the cluster before this test ran.
+            object_existed = creates_object and subprocess.call(
+                ['kubectl', 'get'] + namespace_args + ['-f', test_object_yaml],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+            ) == 0
+
+            if connect:
+                # CONNECT requests (pods/exec, pods/attach, pods/portforward) can't
+                # be dry-run: create the Pod in the test namespace and send the
+                # request to its subresource. Without a running container the
+                # request still fails after admission, so only the policy decision
+                # counts: the request is denied when the error names the policy.
+                if connect not in CONNECT_QUERIES:
+                    raise Exception('unsupported connect subresource "' + str(connect) + '"')
+                with open(test_object_yaml, 'r') as f:
+                    pod_name = yaml.load(f, Loader=yaml.FullLoader)['metadata']['name']
+                # A new namespace gets its default ServiceAccount a moment after
+                # creation, and Pod admission rejects the Pod until it exists.
+                object_apply_attempted = True
+                for attempt in range(30):
+                    if subprocess.call(['kubectl', 'apply'] + namespace_args + ['-f', test_object_yaml]) == 0:
+                        break
+                    time.sleep(1)
+                else:
+                    raise Exception('could not create ' + pod_name + ' in test-namespace')
+                path = '/api/v1/namespaces/test-namespace/pods/' + pod_name + '/' + connect + '?' + CONNECT_QUERIES[connect]
+                proc = subprocess.run(
+                    ['kubectl', 'create', '--raw', path, '-f', os.devnull, '--request-timeout=30s'],
+                    capture_output=True, text=True
+                )
+                result = 1 if policy_name in proc.stderr else 0
+            elif resize:
+                # In-place resize goes through the pods/resize subresource: the Pod
+                # has to exist first, and only its container resources may change.
+                # Create the Pod from the test object, then PATCH the resources of
+                # the object built from the resize template onto that subresource.
+                with open(test_object_yaml, 'r') as f:
+                    pod_name = yaml.load(f, Loader=yaml.FullLoader)['metadata']['name']
+                object_apply_attempted = True
+                for attempt in range(30):
+                    if subprocess.call(['kubectl', 'apply'] + namespace_args + ['-f', test_object_yaml]) == 0:
+                        break
+                    time.sleep(1)
+                else:
+                    raise Exception('could not create ' + pod_name + ' in test-namespace')
+
+                resize_template = resize.get('template', template)
+                with tempfile.NamedTemporaryFile() as temp_file:
+                    resize_object_yaml = temp_file.name
+                resize_change_list = resize.get('field_change_list', [])
+                if len(resize_change_list) > 0:
+                    subprocess.check_call([python_executable, os.path.join(SCRIPTS_DIR, 'change-yaml-field.py'), '-i', os.path.join(TEST_RESOURCES_DIR, resize_template), '-o', resize_object_yaml] + resize_change_list)
+                else:
+                    subprocess.check_call(['cp', os.path.join(TEST_RESOURCES_DIR, resize_template), resize_object_yaml])
+                with open(resize_object_yaml, 'r') as f:
+                    resize_object = yaml.load(f, Loader=yaml.FullLoader)
+                # A strategic merge patch keeps the untouched fields of every
+                # container, so only the resources built above reach the server.
+                patch = {'spec': {}}
+                for container_field in ('containers', 'initContainers'):
+                    containers = [c for c in resize_object['spec'].get(container_field, []) if 'resources' in c]
+                    if len(containers) > 0:
+                        patch['spec'][container_field] = [{'name': c['name'], 'resources': c['resources']} for c in containers]
+                patch_file = resize_object_yaml + '.json'
+                with open(patch_file, 'w') as f:
+                    json.dump(patch, f)
+                proc = subprocess.run(
+                    ['kubectl', 'patch', 'pod', pod_name] + namespace_args + ['--subresource', 'resize', '--type', 'strategic', '--patch-file', patch_file, '--request-timeout=30s'],
+                    capture_output=True, text=True
+                )
+                result = proc.returncode
+            else:
+                # Run kubectl apply on the test object and capture output
+                proc = subprocess.run(
+                    ['kubectl', '--dry-run=server', 'apply', '-f', test_object_yaml],
+                    capture_output=True, text=True
+                )
+                result = proc.returncode
+
+            valid_expected = {'pass', 'fail', 'warn'}
+            if expected not in valid_expected:
+                print(colored('Test failed: unsupported expected value "' + str(expected) + '"','red'))
+            elif expected == 'pass' and result != 0:
+                print(colored('Test failed: expected to pass but failed','red'))
+                print(proc.stderr)
+            elif expected == 'fail' and result == 0:
+                print(colored('Test failed: expected to fail but passed','red'))
+            elif expected == 'fail' and result != 0 and policy_name not in proc.stderr:
+                print(colored('Test failed: expected VAP denial from "' + policy_name + '" but got different error','red'))
+                print(proc.stderr)
+            elif expected == 'warn' and result != 0:
+                print(colored('Test failed: expected to pass with a warning but failed','red'))
+                print(proc.stderr)
+            elif expected == 'warn' and result == 0 and policy_name not in proc.stderr:
+                print(colored('Test failed: expected VAP warning from "' + policy_name + '" but none was emitted','red'))
+                print(proc.stderr)
+            else:
+                test_passed = True
+                print(colored('Test passed!','green'))
+        finally:
+            print(colored('Cleaning up...', 'yellow'))
+            # Delete each resource applied by this test independently so one
+            # failure does not leave later resources behind to poison other tests.
+            cleanup_commands = []
+            if policy_applied:
+                cleanup_commands.append(['kubectl', 'delete', '--ignore-not-found', '-f', 'policy.yaml'])
+            if binding_applied and policy_bind_temp_file_name and os.path.exists(policy_bind_temp_file_name):
+                cleanup_commands.append(['kubectl', 'delete', '--ignore-not-found', '-f', policy_bind_temp_file_name])
+            if param_applied and param_file_name and os.path.exists(param_file_name):
+                cleanup_commands.append(['kubectl', 'delete', '--ignore-not-found', '-f', param_file_name])
+            if creates_object and object_apply_attempted and not object_existed and test_object_yaml and os.path.exists(test_object_yaml):
+                cleanup_commands.append(
+                    ['kubectl', 'delete'] + namespace_args
+                    + ['-f', test_object_yaml, '--ignore-not-found', '--wait=true', '--grace-period=1', '--timeout=360s']
+                )
+
+            for command in cleanup_commands:
+                cleanup_proc = subprocess.run(command, capture_output=True, text=True)
+                if cleanup_proc.returncode != 0:
+                    print(colored('Cleanup failed for ' + ' '.join(command) + ': ' + cleanup_proc.stderr.strip(), 'red'))
+                    all_tests_passed = False
+
+            for temp_path in (patch_file, resize_object_yaml):
+                if temp_path and os.path.exists(temp_path):
+                    os.remove(temp_path)
+
+            if not DONT_CLEANUP:
+                for temp_path in (policy_bind_temp_file_name, test_object_yaml, param_file_name):
+                    if temp_path and os.path.exists(temp_path):
+                        os.remove(temp_path)
+                print(colored('Done', 'yellow'))
+            elif not test_passed:
                 print(colored('Done (left generated object in place)', 'yellow'))
-        else:
-            print(colored('Done', 'yellow'))
+            else:
+                print(colored('Done', 'yellow'))
 
         all_tests_passed = all_tests_passed and test_passed
 
@@ -251,17 +275,12 @@ try:
 except Exception as e:
     print(colored('Exception: ' + str(e),'red'))
     all_tests_passed = False
-    # The test that raised skipped its cleanup. Delete its policy, otherwise it stays
-    # bound and denies the tests of every control that runs after this one.
-    proc = subprocess.run(['kubectl', 'delete', '--ignore-not-found', '-f', 'policy.yaml'], capture_output=True, text=True)
-    if proc.returncode != 0:
-        print(colored('Could not delete the policy, later controls may fail because of it: ' + proc.stderr.strip(), 'red'))
-
-
-
-
-# Delete the test namespace
-subprocess.check_call(['kubectl', 'delete', 'namespaces', 'test-namespace'],stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+finally:
+    # Delete the test namespace
+    ns_proc = subprocess.run(['kubectl', 'delete', '--ignore-not-found', 'namespaces', 'test-namespace'], capture_output=True, text=True)
+    if ns_proc.returncode != 0:
+        print(colored('Cleanup failed for namespace test-namespace: ' + ns_proc.stderr.strip(), 'red'))
+        all_tests_passed = False
 
 if all_tests_passed:
     print(colored('Control tests passed!','green'))

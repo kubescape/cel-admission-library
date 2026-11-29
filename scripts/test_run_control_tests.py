@@ -1,0 +1,346 @@
+"""Exercise control test runner cleanup without a Kubernetes cluster."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+MOCK_KUBECTL = r'''
+import json
+import os
+from pathlib import Path
+import sys
+import yaml
+
+state_file = Path(os.environ['KUBECTL_STATE'])
+state = json.loads(state_file.read_text())
+args = sys.argv[1:]
+state['calls'].append(args)
+
+
+def resource_key(obj, namespace=''):
+    kind = obj.get('kind', 'Unknown')
+    name = obj.get('metadata', {}).get('name', '')
+    ns = obj.get('metadata', {}).get('namespace', namespace)
+    return f'{kind}:{ns}:{name}'
+
+
+def flag_value(flag):
+    if flag in args:
+        idx = args.index(flag)
+        if idx + 1 < len(args):
+            return args[idx + 1]
+    return ''
+
+
+rc = 0
+cmd = args[0] if args else ''
+ns = flag_value('-n')
+
+if cmd == 'create':
+    if len(args) >= 3 and args[1] == 'namespace':
+        ns_name = args[2]
+        if ns_name in state['namespaces']:
+            sys.stderr.write(f'Error from server (AlreadyExists): namespaces "{ns_name}" already exists\n')
+            rc = 1
+        else:
+            state['namespaces'].append(ns_name)
+    elif '--raw' in args:
+        rc = 0
+elif cmd == 'apply':
+    dry_run = any(a.startswith('--dry-run') for a in args)
+    target = flag_value('-f')
+    if os.environ.get('FAIL_CRD_APPLY') and target.endswith('policy-configuration-definition.yaml'):
+        sys.stderr.write('error: failed to apply CRD\n')
+        rc = 1
+    elif not dry_run:
+        obj = yaml.safe_load(Path(target).read_text())
+        if obj.get('kind') == 'CustomResourceDefinition':
+            crd_name = obj.get('metadata', {}).get('name', '')
+            if crd_name and crd_name not in state['crds']:
+                state['crds'].append(crd_name)
+        else:
+            key = resource_key(obj, ns)
+            existing = state['resources'].get(key)
+            if existing is not None and obj.get('kind') == 'Pod':
+                old_init = existing.get('spec', {}).get('initContainers', [])
+                new_init = obj.get('spec', {}).get('initContainers', [])
+                if len(old_init) != len(new_init):
+                    sys.stderr.write(
+                        f'The Pod "{obj["metadata"]["name"]}" is invalid: '
+                        'spec.initContainers: Forbidden: pod updates may not add or remove containers\n'
+                    )
+                    rc = 1
+                else:
+                    state['resources'][key] = obj
+            else:
+                state['resources'][key] = obj
+elif cmd == 'get':
+    target = flag_value('-f')
+    obj = yaml.safe_load(Path(target).read_text())
+    key = resource_key(obj, ns)
+    if key not in state['resources']:
+        rc = 1
+elif cmd == 'patch':
+    rc = 0
+elif cmd == 'delete':
+    target = flag_value('-f')
+    ignore_not_found = '--ignore-not-found' in args
+    fail_target = os.environ.get('FAIL_DELETE_TARGET', '')
+    if fail_target and target.endswith(fail_target):
+        sys.stderr.write(f'error: simulated delete failure for {target}\n')
+        rc = 1
+    elif target:
+        obj = yaml.safe_load(Path(target).read_text())
+        key = resource_key(obj, ns)
+        if key in state['resources']:
+            del state['resources'][key]
+        elif not ignore_not_found:
+            rc = 1
+    elif 'namespaces' in args:
+        ns_name = args[args.index('namespaces') + 1]
+        if ns_name in state['namespaces']:
+            state['namespaces'].remove(ns_name)
+            state['resources'] = {
+                k: v for k, v in state['resources'].items()
+                if k.split(':', 2)[1] != ns_name
+            }
+        elif not ignore_not_found:
+            rc = 1
+elif cmd == 'wait':
+    rc = 0
+else:
+    rc = 99
+
+state_file.write_text(json.dumps(state))
+sys.exit(rc)
+'''
+
+POLICY_YAML = """apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: "kubescape-c-test-policy"
+spec:
+  failurePolicy: Fail
+"""
+
+
+class RunControlTestsCleanupTests(unittest.TestCase):
+    def run_runner(self, tests, resources=None, **extra_env):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for shared_dir in ('scripts', 'test-resources', 'configuration'):
+                (root / shared_dir).symlink_to(ROOT / shared_dir)
+
+            control_dir = root / 'controls' / 'C-TEST'
+            control_dir.mkdir(parents=True)
+            (control_dir / 'policy.yaml').write_text(POLICY_YAML)
+            (control_dir / 'tests.json').write_text(json.dumps(tests))
+
+            bin_dir = root / 'bin'
+            bin_dir.mkdir()
+            state_file = root / 'state.json'
+            state_file.write_text(json.dumps({
+                'namespaces': [],
+                'crds': [],
+                'resources': resources or {},
+                'calls': [],
+            }))
+            kubectl = bin_dir / 'kubectl'
+            kubectl.write_text('#!' + sys.executable + '\n' + MOCK_KUBECTL)
+            kubectl.chmod(0o755)
+
+            env = dict(
+                os.environ,
+                PATH=str(bin_dir) + os.pathsep + os.environ['PATH'],
+                KUBECTL_STATE=str(state_file),
+                **extra_env,
+            )
+            result = subprocess.run(
+                [sys.executable, '../../scripts/run-control-tests.py'],
+                cwd=control_dir,
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            return result, json.loads(state_file.read_text())
+
+    def test_consecutive_resize_tests_delete_pod_in_namespace_and_wait(self):
+        tests = [
+            {
+                'name': 'Resize regular pod',
+                'template': 'pod.yaml',
+                'expected': 'pass',
+                'field_change_list': [
+                    'spec.containers.[0].resources.requests.cpu=200m',
+                    'spec.containers.[0].resources.limits.cpu=1',
+                ],
+                'resize': {
+                    'field_change_list': [
+                        'spec.containers.[0].resources.requests.cpu=300m',
+                    ],
+                },
+            },
+            {
+                'name': 'Resize pod with init container',
+                'template': 'pod-with-init-container.yaml',
+                'expected': 'pass',
+                'field_change_list': [
+                    'spec.containers.[0].resources.requests.cpu=200m',
+                    'spec.containers.[0].resources.limits.cpu=1',
+                ],
+                'resize': {
+                    'field_change_list': [
+                        'spec.initContainers.[0].resources.requests.cpu=100m',
+                    ],
+                },
+            },
+        ]
+        result, state = self.run_runner(tests)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(state['resources'], {})
+        self.assertEqual(state['namespaces'], [])
+        self.assertFalse(any(c[0] == 'wait' for c in state['calls']))
+
+        pod_deletes = [
+            c for c in state['calls']
+            if c[0] == 'delete' and '-n' in c and 'test-namespace' in c and '--wait=true' in c
+        ]
+        self.assertEqual(len(pod_deletes), 2)
+        for cmd in pod_deletes:
+            self.assertIn('--ignore-not-found', cmd)
+            self.assertIn('--grace-period=1', cmd)
+            self.assertIn('--timeout=360s', cmd)
+
+    def test_preexisting_pod_is_preserved_for_resize_and_connect(self):
+        preexisting = {
+            'Pod:test-namespace:test-pod': {
+                'apiVersion': 'v1',
+                'kind': 'Pod',
+                'metadata': {'name': 'test-pod'},
+                'spec': {'containers': [{'name': 'sleep', 'image': 'alpine'}]},
+            }
+        }
+        tests = [
+            {
+                'name': 'Resize using preexisting pod',
+                'template': 'pod.yaml',
+                'expected': 'pass',
+                'resize': {
+                    'field_change_list': [
+                        'spec.containers.[0].resources.requests.cpu=300m',
+                    ],
+                },
+            },
+            {
+                'name': 'Connect using preexisting pod',
+                'template': 'pod.yaml',
+                'expected': 'pass',
+                'connect': 'exec',
+            },
+        ]
+        result, state = self.run_runner(tests, resources=preexisting)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+        pod_gets = [
+            c for c in state['calls']
+            if c[0] == 'get' and '-n' in c and 'test-namespace' in c
+        ]
+        self.assertEqual(len(pod_gets), 2)
+
+        pod_deletes = [
+            c for c in state['calls']
+            if c[0] == 'delete' and '-n' in c and 'test-namespace' in c and '-f' in c
+        ]
+        self.assertEqual(pod_deletes, [])
+
+    def test_exception_during_connect_cleans_up_policy_binding_and_param(self):
+        tests = [
+            {
+                'name': 'Unsupported connect subresource',
+                'template': 'pod.yaml',
+                'expected': 'fail',
+                'connect': 'invalid-subresource',
+            }
+        ]
+        result, state = self.run_runner(tests)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('unsupported connect subresource', result.stdout)
+        self.assertEqual(state['resources'], {})
+        self.assertEqual(state['namespaces'], [])
+
+    def test_exception_after_resize_pod_creation_cleans_up_all_resources(self):
+        tests = [
+            {
+                'name': 'Resize template missing after pod created',
+                'template': 'pod.yaml',
+                'expected': 'pass',
+                'resize': {
+                    'template': 'does-not-exist.yaml',
+                },
+            }
+        ]
+        result, state = self.run_runner(tests)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(state['resources'], {})
+        self.assertEqual(state['namespaces'], [])
+
+        pod_deletes = [
+            c for c in state['calls']
+            if c[0] == 'delete' and '-n' in c and 'test-namespace' in c and '--wait=true' in c
+        ]
+        self.assertEqual(len(pod_deletes), 1)
+
+    def test_failure_before_applying_policy_leaves_preexisting_policy_untouched(self):
+        preexisting = {
+            'ValidatingAdmissionPolicy::kubescape-c-test-policy': {
+                'apiVersion': 'admissionregistration.k8s.io/v1',
+                'kind': 'ValidatingAdmissionPolicy',
+                'metadata': {'name': 'kubescape-c-test-policy'},
+            }
+        }
+        tests = [
+            {
+                'name': 'Dry run test',
+                'template': 'pod.yaml',
+                'expected': 'pass',
+            }
+        ]
+        result, state = self.run_runner(tests, resources=preexisting, FAIL_CRD_APPLY='1')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(state['resources'], preexisting)
+        self.assertEqual(state['namespaces'], [])
+        self.assertFalse(
+            any(c[0] == 'delete' and '-f' in c and 'policy.yaml' in c for c in state['calls'])
+        )
+
+    def test_independent_cleanup_continues_on_delete_error(self):
+        tests = [
+            {
+                'name': 'Resize pod with failing policy delete',
+                'template': 'pod.yaml',
+                'expected': 'pass',
+                'resize': {
+                    'field_change_list': [
+                        'spec.containers.[0].resources.requests.cpu=300m',
+                    ],
+                },
+            }
+        ]
+        result, state = self.run_runner(tests, FAIL_DELETE_TARGET='policy.yaml')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Cleanup failed for kubectl delete --ignore-not-found -f policy.yaml', result.stdout)
+        # Only the policy should remain; binding, param, and Pod were still deleted.
+        self.assertEqual(
+            list(state['resources'].keys()),
+            ['ValidatingAdmissionPolicy::kubescape-c-test-policy'],
+        )
+        self.assertEqual(state['namespaces'], [])
+
+
+if __name__ == '__main__':
+    unittest.main()
