@@ -162,6 +162,7 @@
         "template": "pod.yaml",
         "expected": "pass",
         "field_change_list": [
+            "spec.restartPolicy=Never",
             "spec.containers.[0].resources.requests.cpu=200m"
         ],
         "resize": {
