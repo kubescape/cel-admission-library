@@ -216,13 +216,15 @@ try:
             print(colored('Test passed!','green'))
 
         print(colored('Cleaning up...', 'yellow'))
-        # Run kubectl delete on the policy and policy binding.
-        try:
-            subprocess.check_call(['kubectl', 'delete', '-f', 'policy.yaml'],stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            subprocess.check_call(['kubectl', 'delete', '-f', policy_bind_temp_file_name],stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            subprocess.check_call(['kubectl', 'delete', '-f', param_file_name],stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        except:
-            pass
+        # Run kubectl delete on the policy and policy binding. Each delete runs even
+        # if an earlier one fails, so a failed delete can't leave the rest behind.
+        cleanup_commands = [
+            ['kubectl', 'delete', '-f', 'policy.yaml'],
+            ['kubectl', 'delete', '-f', policy_bind_temp_file_name],
+            ['kubectl', 'delete', '-f', param_file_name],
+        ]
+        for command in cleanup_commands:
+            subprocess.call(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
         if namespace_args and not object_existed:
             # Wait for this test's Pod to disappear before reusing its name.
@@ -249,6 +251,11 @@ try:
 except Exception as e:
     print(colored('Exception: ' + str(e),'red'))
     all_tests_passed = False
+    # The test that raised skipped its cleanup. Delete its policy, otherwise it stays
+    # bound and denies the tests of every control that runs after this one.
+    proc = subprocess.run(['kubectl', 'delete', '--ignore-not-found', '-f', 'policy.yaml'], capture_output=True, text=True)
+    if proc.returncode != 0:
+        print(colored('Could not delete the policy, later controls may fail because of it: ' + proc.stderr.strip(), 'red'))
 
 
 
