@@ -114,12 +114,12 @@ try:
 
         time.sleep(1)
 
-        # Only a connect test creates its test object; the others apply it with
-        # --dry-run=server, which creates nothing, so they have nothing to delete. The
-        # object of a connect test can still be one the cluster already had, which the
-        # cleanup must leave in place.
-        object_existed = connect and subprocess.call(['kubectl', 'get'] + namespace_args + ['-f', test_object_yaml],
-                                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) == 0
+        # CONNECT and resize tests can create a live Pod. Only delete it if
+        # this test created it.
+        object_existed = namespace_args and subprocess.call(
+            ['kubectl', 'get'] + namespace_args + ['-f', test_object_yaml],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+        ) == 0
 
         if connect:
             # CONNECT requests (pods/exec, pods/attach, pods/portforward) can't
@@ -220,14 +220,16 @@ try:
         try:
             subprocess.check_call(['kubectl', 'delete', '-f', 'policy.yaml'],stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             subprocess.check_call(['kubectl', 'delete', '-f', policy_bind_temp_file_name],stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            if connect and not object_existed:
-                subprocess.check_call(['kubectl', 'delete'] + namespace_args + ['-f', test_object_yaml],stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             subprocess.check_call(['kubectl', 'delete', '-f', param_file_name],stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except:
             pass
 
-        # Call kubectl wait --for=delete pod -l app=test-pod  --timeout=360s
-        subprocess.check_call(['kubectl', 'wait', '--for=delete', 'pod', '-l', 'app=test-pod', '--timeout=360s'])
+        if namespace_args and not object_existed:
+            # Wait for this test's Pod to disappear before reusing its name.
+            subprocess.check_call(
+                ['kubectl', 'delete'] + namespace_args
+                + ['-f', test_object_yaml, '--ignore-not-found', '--wait=true', '--timeout=360s']
+            )
 
         if not test_passed:
             if not DONT_CLEANUP:
