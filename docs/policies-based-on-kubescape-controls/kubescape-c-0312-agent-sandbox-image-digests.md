@@ -15,7 +15,7 @@ A tag such as `:latest` or `:v1` can be moved to point at a different image at a
 
 ## What does this policy do:
 This Policy requires image references that end in `@sha256:` followed by exactly 64 lowercase hexadecimal characters:
-* For a Sandbox or SandboxTemplate, every container and init container image under `spec.podTemplate.spec`. A resource with no containers there is denied.
+* For a Sandbox or SandboxTemplate, every container and init container image under `spec.podTemplate.spec`. A resource whose `spec.podTemplate.spec` has no `containers` field is denied; an empty `containers: []` list passes.
 * For a WorkerPool, `spec.workerImage`, which must be set.
 
 ## Implementing this policy in the Cluster:

@@ -12,7 +12,7 @@ With managed networking, the Agent Sandbox controller creates the network policy
 * SandboxTemplate (`extensions.agents.x-k8s.io/v1beta1`)
 
 ## What does this policy do:
-This Policy denies a SandboxTemplate whose `spec.networkPolicyManagement` is set to anything other than `Managed`. Omitting the field is allowed, since `Managed` is the API default.
+This Policy denies a SandboxTemplate whose `spec.networkPolicyManagement` is set to anything other than `Managed`. Omitting the field, or setting it to `null`, is allowed, since `Managed` is the API default.
 
 The managed default still permits traffic to the public internet; it is not a strict default-deny egress policy.
 
