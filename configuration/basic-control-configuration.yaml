@@ -50,10 +50,12 @@ settings:
   - 5
   maxHighVulnerabilities:
   - 10
-  memoryLimitMax: 4Gi
-  memoryLimitMin: 0.25Gi
-  memoryRequestMax: 4Gi
-  memoryRequestMin: 0.125Gi
+  # Match regolibrary's default-config-inputs.json: a minimum of 0 keeps only
+  # the "value is set" check, and an empty maximum means no upper bound.
+  memoryLimitMax: ""
+  memoryLimitMin: "0"
+  memoryRequestMax: ""
+  memoryRequestMin: "0"
   publicRegistries:
   - docker.io
   - gcr.io
