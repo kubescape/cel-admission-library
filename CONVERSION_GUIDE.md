@@ -69,7 +69,7 @@ object.spec.containers
   + (has(object.spec.ephemeralContainers) ? object.spec.ephemeralContainers : [])
 ```
 
-C-0198, C-0199, C-0200, C-0201, and C-0210 all do this. Some older policies (C-0017, C-0046) only walk the main containers list and miss init containers. That is a known gap and should not be the pattern you copy for new controls.
+C-0198, C-0199, C-0200, C-0201, and C-0210 all do this. C-0017 and C-0046, which used to walk only the main containers list, now cover all three as well (C-0046 in #125, C-0017 in #137). C-0042 and a few other older controls still walk only `containers`; treat them as migration targets, not as examples.
 
 ## 4. `failurePolicy` vs binding `validationActions`
 
