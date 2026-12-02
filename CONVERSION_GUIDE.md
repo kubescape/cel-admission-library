@@ -69,7 +69,7 @@ object.spec.containers
   + (has(object.spec.ephemeralContainers) ? object.spec.ephemeralContainers : [])
 ```
 
-C-0198, C-0199, C-0200, C-0201, and C-0210 all do this. C-0017 and C-0046, which used to walk only the main containers list, now cover all three as well (C-0046 in #125, C-0017 in #137). There is no older control left to copy the narrower walk from.
+C-0198, C-0199, C-0200, C-0201, and C-0210 all do this. C-0017 and C-0046, which used to walk only the main containers list, now cover all three as well (C-0046 in #125, C-0017 in #137). C-0042 and a few other older controls still walk only `containers`; treat them as migration targets, not as examples.
 
 ## 4. `failurePolicy` vs binding `validationActions`
 
