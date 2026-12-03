@@ -11,7 +11,7 @@ Images pulled from an arbitrary registry may not have gone through your scanning
 ## Resources this policy could be applied to:
 * Sandbox (`agents.x-k8s.io/v1beta1`)
 * SandboxTemplate (`extensions.agents.x-k8s.io/v1beta1`)
-* WorkerPool (`ate.dev/v1alpha1`)
+* WorkerPool (`ate.dev/v1alpha1` and `ate.dev/v1`)
 
 ## What does this policy do:
 This Policy checks that each image comes from a registry in the `imageRepositoryAllowList` parameter:

@@ -11,7 +11,7 @@ A tag such as `:latest` or `:v1` can be moved to point at a different image at a
 ## Resources this policy could be applied to:
 * Sandbox (`agents.x-k8s.io/v1beta1`)
 * SandboxTemplate (`extensions.agents.x-k8s.io/v1beta1`)
-* WorkerPool (`ate.dev/v1alpha1`)
+* WorkerPool (`ate.dev/v1alpha1` and `ate.dev/v1`)
 
 ## What does this policy do:
 This Policy requires image references that end in `@sha256:` followed by exactly 64 lowercase hexadecimal characters:

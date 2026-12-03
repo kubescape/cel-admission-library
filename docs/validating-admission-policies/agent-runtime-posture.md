@@ -2,8 +2,9 @@
 
 These policies validate fields on Agent Sandbox `Sandbox` and `SandboxTemplate`
 resources using the `v1beta1` APIs served by Agent Sandbox v1.0 and later. They
-also validate Agent Substrate `WorkerPool` resources, which continue to use the
-separate `ate.dev/v1alpha1` API. The control IDs match the
+also validate Agent Substrate `WorkerPool` resources from the separate `ate.dev`
+API, at both `v1alpha1` (Substrate up to v0.6.0) and `v1` (Substrate v1.0.0 and
+later). The control IDs match the
 AgentRuntimeHardening framework in regolibrary:
 
 | Control | Admission evidence |
@@ -37,7 +38,9 @@ default while allowing public internet. It does not establish a strict egress
 allowlist. Omitted or null management uses the API default.
 
 The WorkerPool field was verified against
-[WorkerPoolSpec](https://github.com/agent-substrate/substrate/blob/a9c1bd389403af59520e419d3884d447cf40edd2/pkg/api/v1alpha1/workerpool_types.go).
+[WorkerPoolSpec at v1.0.1](https://github.com/agent-substrate/substrate/blob/20778a6dbb01f13024642851bb592bf67c9fec05/api/infra/k8s/ate/v1/workerpool_types.go)
+(`ate.dev/v1`). `spec.workerImage` is the same in `v1alpha1` from Substrate v0.1.0
+on (v0.0.0 called it `spec.ateomImage`).
 ActorTemplate is an [ATE protobuf resource](https://github.com/agent-substrate/substrate/blob/a9c1bd389403af59520e419d3884d447cf40edd2/pkg/proto/ateapipb/ateapi.proto),
 not a Kubernetes CRD, so it is not targeted by these policies or represented by
 an invented test CRD. Actor checks require a supported scanner integration first.
