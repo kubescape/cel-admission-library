@@ -27,9 +27,28 @@
         "name": "Pod with container having memory request and limits set and values out of the range is blocked",
         "template": "pod.yaml",
         "expected": "fail",
+        "param_template": "memory-range-control-configuration.yaml",
         "field_change_list": [
             "spec.containers.[0].resources.requests.memory=127Mi",
             "spec.containers.[0].resources.limits.memory=1Gi"
+        ]
+    },
+    {
+        "name": "Pod with container having a 64Mi memory request and a 128Mi limit is allowed with the default unbounded range",
+        "template": "pod.yaml",
+        "expected": "pass",
+        "field_change_list": [
+            "spec.containers.[0].resources.requests.memory=64Mi",
+            "spec.containers.[0].resources.limits.memory=128Mi"
+        ]
+    },
+    {
+        "name": "Deployment with container having memory request and limit above the former maximum is allowed with the default unbounded range",
+        "template": "deployment.yaml",
+        "expected": "pass",
+        "field_change_list": [
+            "spec.template.spec.containers.[0].resources.requests.memory=5Gi",
+            "spec.template.spec.containers.[0].resources.limits.memory=6Gi"
         ]
     },
     {
@@ -169,6 +188,7 @@
         "name": "Pod with container having memory request and limits set and init container having memory request and limits set and value not in the limit is blocked",
         "template": "pod-with-init-container.yaml",
         "expected": "fail",
+        "param_template": "memory-range-control-configuration.yaml",
         "field_change_list": [
             "spec.containers.[0].image=registry.k8s.io/e2e-test-images/busybox:1.36.1-1",
             "spec.containers.[0].resources.requests.memory=256Mi",
@@ -182,6 +202,7 @@
         "name": "Pod resized below the memory request minimum is blocked",
         "template": "pod.yaml",
         "expected": "fail",
+        "param_template": "memory-range-control-configuration.yaml",
         "field_change_list": [
             "spec.containers.[0].resources.requests.memory=256Mi",
             "spec.containers.[0].resources.limits.memory=512Mi"
@@ -196,6 +217,7 @@
         "name": "Pod resized above the memory limit maximum is blocked",
         "template": "pod.yaml",
         "expected": "fail",
+        "param_template": "memory-range-control-configuration.yaml",
         "field_change_list": [
             "spec.containers.[0].resources.requests.memory=256Mi",
             "spec.containers.[0].resources.limits.memory=512Mi"

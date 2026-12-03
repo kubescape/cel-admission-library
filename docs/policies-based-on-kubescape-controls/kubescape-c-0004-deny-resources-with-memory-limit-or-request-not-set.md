@@ -29,6 +29,8 @@
 
 If any of the above checks fail, the resource is denied from being deployed in the cluster.
 
+The shipped parameters set the minimum to `0` and leave the maximum empty, which matches the Rego defaults. An empty maximum means no upper bound, so by default only the presence of each field is enforced. Set the minimum and maximum in the `ControlConfiguration` to enforce a range.
+
 The minimum values apply to init containers too, so a small init container that runs one short command still needs a memory request of at least [memoryRequestMin](https://kubescape.io/docs/frameworks-and-controls/configuring-controls/#memory_request_min) and a memory limit of at least [memoryLimitMin](https://kubescape.io/docs/frameworks-and-controls/configuring-controls/#memory_limit_min).
 
 Ephemeral containers (added with `kubectl debug`) are not checked, because the Kubernetes API does not allow `resources` on ephemeral containers.
