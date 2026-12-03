@@ -39,7 +39,8 @@ allowlist. Omitted or null management uses the API default.
 
 The WorkerPool field was verified against
 [WorkerPoolSpec at v1.0.1](https://github.com/agent-substrate/substrate/blob/20778a6dbb01f13024642851bb592bf67c9fec05/api/infra/k8s/ate/v1/workerpool_types.go)
-(`ate.dev/v1`). `spec.workerImage` is the same in `v1alpha1`.
+(`ate.dev/v1`). `spec.workerImage` is the same in `v1alpha1` from Substrate v0.1.0
+on (v0.0.0 called it `spec.ateomImage`).
 ActorTemplate is an [ATE protobuf resource](https://github.com/agent-substrate/substrate/blob/a9c1bd389403af59520e419d3884d447cf40edd2/pkg/proto/ateapipb/ateapi.proto),
 not a Kubernetes CRD, so it is not targeted by these policies or represented by
 an invented test CRD. Actor checks require a supported scanner integration first.
