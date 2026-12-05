@@ -40,6 +40,37 @@
         "expected": "pass",
         "field_change_list": [
         ]
+    },
+    {
+        "name": "CronJob and its PodSpec without one of configured common labels is blocked",
+        "template": "cronjob.yaml",
+        "expected": "fail",
+        "field_change_list": []
+    },
+    {
+        "name": "CronJob and PodSpec with label \"app.kubernetes.io/name\" is allowed",
+        "template": "cronjob.yaml",
+        "expected": "pass",
+        "field_change_list": [
+            "metadata.labels={\"admission-policy-test\": \"abc\", \"app.kubernetes.io/name\": \"label-test\"}",
+            "spec.jobTemplate.spec.template.metadata.labels={\"app.kubernetes.io/name\": \"label-test\"}"
+        ]
+    },
+    {
+        "name": "CronJob with label \"app.kubernetes.io/name\" and only its Job template labeled is blocked",
+        "template": "cronjob.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "metadata.labels={\"admission-policy-test\": \"abc\", \"app.kubernetes.io/name\": \"label-test\"}",
+            "spec.jobTemplate.metadata.labels={\"app.kubernetes.io/name\": \"label-test\"}"
+        ]
+    },
+    {
+        "name": "CronJob without one of configured common labels and its PodSpec with label \"app.kubernetes.io/name\" is blocked",
+        "template": "cronjob.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "spec.jobTemplate.spec.template.metadata.labels={\"app.kubernetes.io/name\": \"label-test\"}"
+        ]
     }
-
 ]

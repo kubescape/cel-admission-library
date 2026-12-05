@@ -54,5 +54,37 @@
         "field_change_list": [
             "metadata.labels.tier=label-test"
         ]
+    },
+    {
+        "name": "CronJob and its PodSpec without labels from the configured list is blocked",
+        "template": "cronjob.yaml",
+        "expected": "fail",
+        "field_change_list": []
+    },
+    {
+        "name": "CronJob with label \"tier\" and PodSpec with label \"app\" is allowed",
+        "template": "cronjob.yaml",
+        "expected": "pass",
+        "field_change_list": [
+            "metadata.labels.tier=label-test",
+            "spec.jobTemplate.spec.template.metadata.labels.app=label-test"
+        ]
+    },
+    {
+        "name": "CronJob with label \"tier\" and only its Job template labeled \"app\" is blocked",
+        "template": "cronjob.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "metadata.labels.tier=label-test",
+            "spec.jobTemplate.metadata.labels.app=label-test"
+        ]
+    },
+    {
+        "name": "CronJob without labels from the configured list and PodSpec with label \"app\" is blocked",
+        "template": "cronjob.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "spec.jobTemplate.spec.template.metadata.labels.app=label-test"
+        ]
     }
 ]
