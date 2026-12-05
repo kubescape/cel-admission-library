@@ -56,9 +56,9 @@ spec:
           !(object.metadata.labels.all(label, params.settings.k8sRecommendedLabels.all(
             labelInList, labelInList != label
           ))) &&
-          has(object.spec.jobTemplate.metadata) &&
-          has(object.spec.jobTemplate.metadata.labels) &&
-          !(object.spec.jobTemplate.metadata.labels.all(label, params.settings.k8sRecommendedLabels.all(
+          has(object.spec.jobTemplate.spec.template.metadata) &&
+          has(object.spec.jobTemplate.spec.template.metadata.labels) &&
+          !(object.spec.jobTemplate.spec.template.metadata.labels.all(label, params.settings.k8sRecommendedLabels.all(
             labelInList, labelInList != label
           )))
         )
