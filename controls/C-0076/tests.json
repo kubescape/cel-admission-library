@@ -86,5 +86,44 @@
         "field_change_list": [
             "spec.jobTemplate.spec.template.metadata.labels.app=label-test"
         ]
+    },
+    {
+        "name": "Job created from a CronJob whose Job template has only unconfigured labels is blocked",
+        "expected": "fail",
+        "field_change_list": [
+            "spec.suspend=true",
+            "metadata.labels.tier=label-test",
+            "spec.jobTemplate.spec.template.metadata.labels.app=label-test",
+            "spec.jobTemplate.metadata.labels.team=label-test"
+        ],
+        "template": "cronjob.yaml",
+        "binding_template": "policy-binding-namespace.yaml",
+        "job_from_cronjob": true
+    },
+    {
+        "name": "Job created from a CronJob without Job template labels inherits the Pod template labels and is allowed",
+        "expected": "pass",
+        "field_change_list": [
+            "spec.suspend=true",
+            "metadata.labels.tier=label-test",
+            "spec.jobTemplate.spec.template.metadata.labels.app=label-test"
+        ],
+        "template": "cronjob.yaml",
+        "binding_template": "policy-binding-namespace.yaml",
+        "job_from_cronjob": true
+    },
+    {
+        "name": "Job created from a CronJob with label \"app\" on its Job template is allowed",
+        "expected": "pass",
+        "field_change_list": [
+            "spec.suspend=true",
+            "metadata.labels.tier=label-test",
+            "spec.jobTemplate.spec.template.metadata.labels.app=label-test",
+            "spec.jobTemplate.metadata.labels.team=label-test",
+            "spec.jobTemplate.metadata.labels.app=label-test"
+        ],
+        "template": "cronjob.yaml",
+        "binding_template": "policy-binding-namespace.yaml",
+        "job_from_cronjob": true
     }
 ]

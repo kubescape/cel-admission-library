@@ -1,0 +1,18 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: placeholder
+spec:
+  policyName: placeholder
+  validationActions: [Deny]
+  paramRef:
+    name: placeholder
+    parameterNotFoundAction: Deny
+  # Objects created by a controller, such as the Job a CronJob schedules, do not
+  # carry the admission-policy-test label, so an objectSelector would not match
+  # them. Scope the binding to the test namespace instead, so it matches both the
+  # CronJob and the Job generated from it.
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: test-namespace
