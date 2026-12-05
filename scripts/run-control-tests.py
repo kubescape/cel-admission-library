@@ -67,11 +67,12 @@ try:
         param_template = test['param_template'] if 'param_template' in test else 'default-control-configuration.yaml'
         connect = test.get('connect')
         resize = test.get('resize')
+        job_from_cronjob = test.get('job_from_cronjob', False)
         if resize is not None and not isinstance(resize, dict):
             raise Exception('resize must be an object with field_change_list and optionally template')
-        if connect and resize:
-            raise Exception('a test cannot use both connect and resize')
-        creates_object = bool(connect or resize)
+        if sum(bool(mode) for mode in (connect, resize, job_from_cronjob)) > 1:
+            raise Exception('a test can use only one of connect, resize and job_from_cronjob')
+        creates_object = bool(connect or resize or job_from_cronjob)
         namespace_args = ['-n', 'test-namespace'] if creates_object else []
 
         print('-'*120)
@@ -130,9 +131,9 @@ try:
 
             time.sleep(1)
 
-            # Only connect and resize tests create a live Pod in test-namespace; the
-            # others apply with --dry-run=server. Preserve any object that already
-            # existed in the cluster before this test ran.
+            # Only connect, resize and job_from_cronjob tests create a live object
+            # in test-namespace; the others apply with --dry-run=server. Preserve
+            # any object that already existed in the cluster before this test ran.
             object_existed = creates_object and subprocess.call(
                 ['kubectl', 'get'] + namespace_args + ['-f', test_object_yaml],
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
@@ -200,6 +201,32 @@ try:
                     json.dump(patch, f)
                 proc = subprocess.run(
                     ['kubectl', 'patch', 'pod', pod_name] + namespace_args + ['--subresource', 'resize', '--type', 'strategic', '--patch-file', patch_file, '--request-timeout=30s'],
+                    capture_output=True, text=True
+                )
+                result = proc.returncode
+            elif job_from_cronjob:
+                # The CronJob controller builds each Job from spec.jobTemplate, taking
+                # the Job's labels from spec.jobTemplate.metadata.labels, and
+                # `kubectl create job --from=cronjob/<name>` builds the same Job
+                # without waiting for the schedule. Create the CronJob in the test
+                # namespace (it must be admitted), then create its Job with
+                # --dry-run=server, so only the Job's admission decision counts and
+                # no Job is left behind. Templates should set spec.suspend so the
+                # controller does not start scheduled Jobs during the test.
+                with open(test_object_yaml, 'r') as f:
+                    cronjob = yaml.load(f, Loader=yaml.FullLoader)
+                if cronjob.get('kind') != 'CronJob':
+                    raise Exception('job_from_cronjob needs a CronJob template, got ' + str(cronjob.get('kind')))
+                cronjob_name = cronjob['metadata']['name']
+                object_apply_attempted = True
+                create_proc = subprocess.run(
+                    ['kubectl', 'apply'] + namespace_args + ['-f', test_object_yaml],
+                    capture_output=True, text=True
+                )
+                if create_proc.returncode != 0:
+                    raise Exception('could not create CronJob ' + cronjob_name + ' in test-namespace: ' + create_proc.stderr.strip())
+                proc = subprocess.run(
+                    ['kubectl', 'create', 'job', cronjob_name + '-manual', '--from=cronjob/' + cronjob_name, '--dry-run=server'] + namespace_args,
                     capture_output=True, text=True
                 )
                 result = proc.returncode

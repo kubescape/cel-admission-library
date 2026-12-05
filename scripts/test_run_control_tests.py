@@ -51,6 +51,18 @@ if cmd == 'create':
             state['namespaces'].append(ns_name)
     elif '--raw' in args:
         rc = 0
+    elif len(args) >= 2 and args[1] == 'job':
+        source = next((a for a in args if a.startswith('--from=cronjob/')), '')
+        cronjob_name = source[len('--from=cronjob/'):]
+        if f'CronJob:{ns}:{cronjob_name}' not in state['resources']:
+            sys.stderr.write(f'Error from server (NotFound): cronjobs.batch "{cronjob_name}" not found\n')
+            rc = 1
+        elif os.environ.get('DENY_JOB'):
+            sys.stderr.write(
+                'The jobs "' + args[2] + '" is invalid: : ValidatingAdmissionPolicy '
+                "'kubescape-c-test-policy' with binding 'kubescape-c-test-policy-binding' denied request\n"
+            )
+            rc = 1
 elif cmd == 'apply':
     dry_run = any(a.startswith('--dry-run') for a in args)
     target = flag_value('-f')
@@ -294,6 +306,65 @@ class RunControlTestsCleanupTests(unittest.TestCase):
             if c[0] == 'delete' and '-n' in c and 'test-namespace' in c and '--wait=true' in c
         ]
         self.assertEqual(len(pod_deletes), 1)
+
+    def job_from_cronjob_test(self, expected):
+        return {
+            'name': 'Job from CronJob',
+            'template': 'cronjob.yaml',
+            'expected': expected,
+            'field_change_list': ['spec.suspend=true'],
+            'binding_template': 'policy-binding-namespace.yaml',
+            'job_from_cronjob': True,
+        }
+
+    def test_job_from_cronjob_creates_cronjob_and_dry_runs_its_job(self):
+        result, state = self.run_runner([self.job_from_cronjob_test('pass')])
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+        cronjob_applies = [
+            c for c in state['calls']
+            if c[0] == 'apply' and '-n' in c and 'test-namespace' in c
+        ]
+        self.assertEqual(len(cronjob_applies), 1)
+        self.assertNotIn('--dry-run=server', cronjob_applies[0])
+
+        job_creates = [c for c in state['calls'] if c[:2] == ['create', 'job']]
+        self.assertEqual(job_creates, [[
+            'create', 'job', 'test-cronjob-manual', '--from=cronjob/test-cronjob',
+            '--dry-run=server', '-n', 'test-namespace',
+        ]])
+
+        # The CronJob is deleted after the test, and no Job was persisted.
+        self.assertEqual(state['resources'], {})
+        self.assertEqual(state['namespaces'], [])
+
+    def test_job_from_cronjob_reports_a_denied_job(self):
+        result, state = self.run_runner([self.job_from_cronjob_test('fail')], DENY_JOB='1')
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('Test passed!', result.stdout)
+        self.assertEqual(state['resources'], {})
+
+        result, _ = self.run_runner([self.job_from_cronjob_test('pass')], DENY_JOB='1')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('expected to pass but failed', result.stdout)
+
+    def test_job_from_cronjob_needs_a_cronjob_template(self):
+        test = self.job_from_cronjob_test('pass')
+        test['template'] = 'pod.yaml'
+        test['field_change_list'] = []
+        result, state = self.run_runner([test])
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('job_from_cronjob needs a CronJob template, got Pod', result.stdout)
+        self.assertEqual(state['resources'], {})
+        self.assertEqual(state['namespaces'], [])
+
+    def test_job_from_cronjob_cannot_be_combined_with_connect(self):
+        test = self.job_from_cronjob_test('pass')
+        test['connect'] = 'exec'
+        result, state = self.run_runner([test])
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('only one of connect, resize and job_from_cronjob', result.stdout)
+        self.assertEqual(state['namespaces'], [])
 
     def test_failure_before_applying_policy_leaves_preexisting_policy_untouched(self):
         preexisting = {
