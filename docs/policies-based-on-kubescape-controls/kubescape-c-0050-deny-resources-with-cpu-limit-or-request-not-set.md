@@ -29,6 +29,8 @@
 
 If any of the above checks fail, the resource is denied from being deployed in the cluster.
 
+The shipped parameters set both minimums to `0` and leave both maximums unset, which matches the Rego defaults. An unset maximum means no upper bound, so by default only the presence of each field is enforced. Set the minimums and add the maximums to the `ControlConfiguration` to enforce a range.
+
 The configured minimums apply to init containers too, so a small init container may need its CPU request raised to at least [cpuRequestMin](https://kubescape.io/docs/frameworks-and-controls/configuring-controls/#cpu_request_min) and its CPU limit raised to at least [cpuLimitMin](https://kubescape.io/docs/frameworks-and-controls/configuring-controls/#cpu_limit_min) to pass.
 
 Ephemeral containers (added with `kubectl debug`) are not checked, because the Kubernetes API does not allow `resources` on ephemeral containers.
