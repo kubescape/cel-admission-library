@@ -48,5 +48,7 @@ The second case only ever shows up when the manifest is read from a file, for ex
 
 The `kubernetes` Service, Endpoints and EndpointSlice in the default namespace are allowed. The kube-apiserver creates and updates them itself, to publish its own addresses, and those writes go through admission. The Kubescape control exempts the `kubernetes` Service too (CIS 5.7.4).
 
+The `default` ServiceAccount and the `kube-root-ca.crt` ConfigMap in the default namespace are allowed as well. kube-controller-manager creates them in every namespace and recreates or updates them when they change, so they can't be moved out of `default`. The Kubescape control exempts them too. Any other ServiceAccount or ConfigMap in `default`, including one that only shares these names, is still denied.
+
 ## Implementing this policy in the Cluster:
 [Refer here for using the policy in the cluster](https://github.com/kubescape/cel-admission-library#using-the-library)

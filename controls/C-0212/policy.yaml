@@ -70,9 +70,17 @@ spec:
     # admission, so without this exemption the policy denies the apiserver's own updates,
     # and the in-cluster kubernetes endpoints go stale when an apiserver address changes.
     # The Rego version of this control exempts the kubernetes Service too (CIS 5.7.4).
+    #
+    # kube-controller-manager likewise creates, in every namespace including default,
+    # the default ServiceAccount (serviceaccount controller) and the kube-root-ca.crt
+    # ConfigMap (root-ca-cert-publisher), and recreates or updates them when they change.
+    # The Rego rules exempt both (kubescape/regolibrary#1044), so they are exempt here by
+    # exact kind and name as well. Every other object in default is still denied.
     - expression: >
         (has(object.metadata.namespace) && object.metadata.namespace != 'default') ||
-        (has(object.metadata.namespace) && has(object.metadata.name) &&
-          object.metadata.name == 'kubernetes' && object.kind in ['Service', 'Endpoints', 'EndpointSlice'])
+        (has(object.metadata.namespace) && has(object.metadata.name) && (
+          (object.metadata.name == 'kubernetes' && object.kind in ['Service', 'Endpoints', 'EndpointSlice']) ||
+          (object.metadata.name == 'default' && object.kind == 'ServiceAccount') ||
+          (object.metadata.name == 'kube-root-ca.crt' && object.kind == 'ConfigMap')))
       messageExpression: >
         object.kind + '/' + object.metadata.name + ' is in the default namespace, which has no RBAC, quota or network boundary of its own. (see more at https://kubescape.io/docs/controls/c-0212/)'

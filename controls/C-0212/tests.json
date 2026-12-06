@@ -264,5 +264,41 @@
             "metadata.name=kubernetes",
             "metadata.namespace=default"
         ]
+    },
+    {
+        "name": "default ServiceAccount in the default namespace is allowed, kube-controller-manager manages it",
+        "template": "service-account.yaml",
+        "expected": "pass",
+        "field_change_list": [
+            "metadata.name=default",
+            "metadata.namespace=default"
+        ]
+    },
+    {
+        "name": "kube-root-ca.crt ConfigMap in the default namespace is allowed, kube-controller-manager manages it",
+        "template": "configmap.yaml",
+        "expected": "pass",
+        "field_change_list": [
+            "metadata.name=kube-root-ca.crt",
+            "metadata.namespace=default"
+        ]
+    },
+    {
+        "name": "A ConfigMap named default in the default namespace is still blocked",
+        "template": "configmap.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "metadata.name=default",
+            "metadata.namespace=default"
+        ]
+    },
+    {
+        "name": "A ServiceAccount named kube-root-ca.crt in the default namespace is still blocked",
+        "template": "service-account.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "metadata.name=kube-root-ca.crt",
+            "metadata.namespace=default"
+        ]
     }
 ]
