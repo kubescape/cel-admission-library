@@ -36,6 +36,15 @@
     ]
   },
   {
+    "name": "sandbox-containers-missing-image",
+    "template": "agent-sandbox-default-token.yaml",
+    "param_template": "agent-config-missing-allowlists.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}}}"
+    ]
+  },
+  {
     "name": "sandbox-initContainers-digest",
     "template": "agent-sandbox-default-token.yaml",
     "param_template": "agent-config-missing-allowlists.yaml",
@@ -108,6 +117,15 @@
     ]
   },
   {
+    "name": "sandboxtemplate-containers-missing-image",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-missing-allowlists.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}}}"
+    ]
+  },
+  {
     "name": "sandboxtemplate-initContainers-digest",
     "template": "agent-sandbox-template.yaml",
     "param_template": "agent-config-missing-allowlists.yaml",
@@ -159,6 +177,15 @@
     "expected": "fail",
     "field_change_list": [
       "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker:1.0\",\"template\":{\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}}"
+    ]
+  },
+  {
+    "name": "worker-missing-image",
+    "template": "agent-worker-pool.yaml",
+    "param_template": "agent-config-missing-allowlists.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"template\":{\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}}"
     ]
   },
   {
