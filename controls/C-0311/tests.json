@@ -27,6 +27,24 @@
     ]
   },
   {
+    "name": "sandbox-containers-empty-cpu",
+    "template": "agent-sandbox-default-token.yaml",
+    "param_template": "agent-config-missing-allowlists.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/team/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"\",\"memory\":\"256Mi\"}}}]}}}"
+    ]
+  },
+  {
+    "name": "sandbox-containers-empty-memory",
+    "template": "agent-sandbox-default-token.yaml",
+    "param_template": "agent-config-missing-allowlists.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/team/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"\"}}}]}}}"
+    ]
+  },
+  {
     "name": "sandbox-initContainers-complete",
     "template": "agent-sandbox-default-token.yaml",
     "param_template": "agent-config-missing-allowlists.yaml",

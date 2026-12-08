@@ -24,9 +24,11 @@ spec:
       has(object.spec.podTemplate.spec.containers) &&
       object.spec.podTemplate.spec.containers.all(c,
         has(c.resources) && has(c.resources.limits) &&
-        'cpu' in c.resources.limits && 'memory' in c.resources.limits) &&
+        'cpu' in c.resources.limits && c.resources.limits['cpu'] != null && string(c.resources.limits['cpu']) != '' &&
+        'memory' in c.resources.limits && c.resources.limits['memory'] != null && string(c.resources.limits['memory']) != '') &&
       (!has(object.spec.podTemplate.spec.initContainers) ||
         object.spec.podTemplate.spec.initContainers.all(c,
           has(c.resources) && has(c.resources.limits) &&
-          'cpu' in c.resources.limits && 'memory' in c.resources.limits))
+          'cpu' in c.resources.limits && c.resources.limits['cpu'] != null && string(c.resources.limits['cpu']) != '' &&
+          'memory' in c.resources.limits && c.resources.limits['memory'] != null && string(c.resources.limits['memory']) != ''))
     message: Every Agent Sandbox container and init container must set CPU and memory limits.

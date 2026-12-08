@@ -23,6 +23,7 @@ spec:
       object.kind == 'SandboxTemplate' ?
         (!has(object.spec.podTemplate) || !has(object.spec.podTemplate.spec) ||
          !has(object.spec.podTemplate.spec.automountServiceAccountToken) ||
+         object.spec.podTemplate.spec.automountServiceAccountToken == null ||
          object.spec.podTemplate.spec.automountServiceAccountToken == false) :
         (has(object.spec.podTemplate) && has(object.spec.podTemplate.spec) &&
          has(object.spec.podTemplate.spec.automountServiceAccountToken) &&

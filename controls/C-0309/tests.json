@@ -20,6 +20,14 @@
     "field_change_list": []
   },
   {
+    "name": "SandboxTemplate with token automount explicitly null is allowed",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.podTemplate.spec.automountServiceAccountToken=null"
+    ]
+  },
+  {
     "name": "Sandbox with token automount enabled is blocked",
     "template": "agent-sandbox-default-token.yaml",
     "expected": "fail",
