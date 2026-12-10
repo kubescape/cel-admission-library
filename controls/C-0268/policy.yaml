@@ -41,5 +41,5 @@ spec:
         variables.containers.all(container,
         (!(!(has(container.resources)) || !(has(container.resources.requests)) || !(has(container.resources.requests.cpu))) &&
         quantity(string(params.settings.cpuRequestMin)).compareTo(quantity(string(container.resources.requests.cpu))) != 1 &&
-        quantity(string(params.settings.cpuRequestMax)).compareTo(quantity(string(container.resources.requests.cpu))) != -1 ))
+        (!has(params.settings.cpuRequestMax) || quantity(string(params.settings.cpuRequestMax)).compareTo(quantity(string(container.resources.requests.cpu))) != -1) ))
       messageExpression: 'object.kind + "/" + object.metadata.name + " contains container/s with cpu request not set or they are not in the specified range! (see more at https://kubescape.io/docs/controls/c-0268/)"'

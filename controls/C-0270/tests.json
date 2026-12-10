@@ -18,6 +18,7 @@
         "name": "Pod with container having cpu limits set and value not in the limit is blocked",
         "template": "pod.yaml",
         "expected": "fail",
+        "param_template": "cpu-range-control-configuration.yaml",
         "field_change_list": [
             "spec.containers.[0].resources.limits.cpu=6"
         ]
@@ -137,6 +138,7 @@
         "name": "Pod with container having cpu limits set and init container having cpu limits set and value not in the limit is blocked",
         "template": "pod-with-init-container.yaml",
         "expected": "fail",
+        "param_template": "cpu-range-control-configuration.yaml",
         "field_change_list": [
             "spec.containers.[0].image=registry.k8s.io/e2e-test-images/busybox:1.36.1-1",
             "spec.containers.[0].resources.limits.cpu=2",
@@ -148,6 +150,7 @@
         "name": "Pod resized below the cpu limit minimum is blocked",
         "template": "pod.yaml",
         "expected": "fail",
+        "param_template": "cpu-range-control-configuration.yaml",
         "field_change_list": [
             "spec.containers.[0].resources.requests.cpu=250m",
             "spec.containers.[0].resources.limits.cpu=1"
@@ -162,6 +165,7 @@
         "name": "Pod resized above the cpu limit maximum is blocked",
         "template": "pod.yaml",
         "expected": "fail",
+        "param_template": "cpu-range-control-configuration.yaml",
         "field_change_list": [
             "spec.containers.[0].resources.requests.cpu=250m",
             "spec.containers.[0].resources.limits.cpu=1"
@@ -185,5 +189,21 @@
                 "spec.containers.[0].resources.limits.cpu=2"
             ]
         }
+    },
+    {
+        "name": "Pod with container having a 400m cpu limit is allowed with the default unbounded range",
+        "template": "pod.yaml",
+        "expected": "pass",
+        "field_change_list": [
+            "spec.containers.[0].resources.limits.cpu=400m"
+        ]
+    },
+    {
+        "name": "Pod with container having an 8 cpu limit is allowed with the default unbounded range",
+        "template": "pod.yaml",
+        "expected": "pass",
+        "field_change_list": [
+            "spec.containers.[0].resources.limits.cpu=8"
+        ]
     }
 ]

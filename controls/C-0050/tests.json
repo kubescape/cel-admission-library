@@ -36,6 +36,7 @@
         "name": "Pod with container having cpu request below the millicore minimum is blocked",
         "template": "pod.yaml",
         "expected": "fail",
+        "param_template": "cpu-range-control-configuration.yaml",
         "field_change_list": [
             "spec.containers.[0].resources.requests.cpu=50m",
             "spec.containers.[0].resources.limits.cpu=1000m"
@@ -45,6 +46,7 @@
         "name": "Pod with container having cpu request and limits set and values not in the limit is blocked",
         "template": "pod.yaml",
         "expected": "fail",
+        "param_template": "cpu-range-control-configuration.yaml",
         "field_change_list": [
             "spec.containers.[0].resources.requests.cpu=1",
             "spec.containers.[0].resources.limits.cpu=6"
@@ -192,6 +194,7 @@
         "name": "Pod with container having cpu request and limits set and init container having cpu limit below the minimum is blocked",
         "template": "pod-with-init-container.yaml",
         "expected": "fail",
+        "param_template": "cpu-range-control-configuration.yaml",
         "field_change_list": [
             "spec.containers.[0].image=registry.k8s.io/e2e-test-images/busybox:1.36.1-1",
             "spec.containers.[0].resources.requests.cpu=250m",
@@ -205,6 +208,7 @@
         "name": "Pod resized below the cpu request and limit minimums is blocked",
         "template": "pod.yaml",
         "expected": "fail",
+        "param_template": "cpu-range-control-configuration.yaml",
         "field_change_list": [
             "spec.containers.[0].resources.requests.cpu=200m",
             "spec.containers.[0].resources.limits.cpu=1"
@@ -220,6 +224,7 @@
         "name": "Pod resized above the cpu limit maximum is blocked",
         "template": "pod.yaml",
         "expected": "fail",
+        "param_template": "cpu-range-control-configuration.yaml",
         "field_change_list": [
             "spec.containers.[0].resources.requests.cpu=200m",
             "spec.containers.[0].resources.limits.cpu=1"
@@ -249,6 +254,7 @@
         "name": "Pod with a native sidecar resized below the cpu minimum is blocked",
         "template": "pod-with-init-container.yaml",
         "expected": "fail",
+        "param_template": "cpu-range-control-configuration.yaml",
         "field_change_list": [
             "spec.containers.[0].resources.requests.cpu=250m",
             "spec.containers.[0].resources.limits.cpu=1",
@@ -262,5 +268,23 @@
                 "spec.initContainers.[0].resources.limits.cpu=100m"
             ]
         }
+    },
+    {
+        "name": "Pod with container having a 50m cpu request and a 400m limit is allowed with the default unbounded range",
+        "template": "pod.yaml",
+        "expected": "pass",
+        "field_change_list": [
+            "spec.containers.[0].resources.requests.cpu=50m",
+            "spec.containers.[0].resources.limits.cpu=400m"
+        ]
+    },
+    {
+        "name": "Pod with container having a 6 cpu request and an 8 cpu limit is allowed with the default unbounded range",
+        "template": "pod.yaml",
+        "expected": "pass",
+        "field_change_list": [
+            "spec.containers.[0].resources.requests.cpu=6",
+            "spec.containers.[0].resources.limits.cpu=8"
+        ]
     }
 ]
