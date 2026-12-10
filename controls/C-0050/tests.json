@@ -33,6 +33,16 @@
         ]
     },
     {
+        "name": "Pod with a cpu request and limit within the configured bounds is allowed",
+        "template": "pod.yaml",
+        "expected": "pass",
+        "param_template": "cpu-range-control-configuration.yaml",
+        "field_change_list": [
+            "spec.containers.[0].resources.requests.cpu=500m",
+            "spec.containers.[0].resources.limits.cpu=2"
+        ]
+    },
+    {
         "name": "Pod with container having cpu request below the millicore minimum is blocked",
         "template": "pod.yaml",
         "expected": "fail",
