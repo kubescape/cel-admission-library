@@ -33,8 +33,12 @@ spec:
               : []
       name: containers
   validations:
+    # An image with a digest (image:latest@sha256:...) is pulled and run by that
+    # digest, so a cached copy can't be stale whatever the tag says. The Rego
+    # rule skips these images too.
     - expression: >
         variables.containers.all(container,
+        container.image.contains('@') ||
         !(
           container.image.findAll(":[\\w][\\w.-]{0,127}(\\/)?").all(substring, substring.endsWith("/")) ||
           container.image.findAll(":[\\w][\\w.-]{0,127}(\\/)?").exists(substring, substring == ":latest" || substring.matches("^:[a-zA-Z]{1,127}$"))

@@ -186,5 +186,60 @@
             "spec.jobTemplate.spec.template.spec.initContainers.[0].image=test:latest",
             "spec.jobTemplate.spec.template.spec.initContainers.[0].imagePullPolicy=Always"
         ]
+    },
+    {
+        "name": "Pod having containers with image \"test:latest\" and \"ImagePullPolicy\" set to \"IfNotPresent\" is denied",
+        "template": "pod.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "spec.containers.[0].image=test:latest",
+            "spec.containers.[0].imagePullPolicy=IfNotPresent"
+        ]
+    },
+    {
+        "name": "Pod having containers with image \"test:latest@sha256:...\"(pinned by digest) and \"ImagePullPolicy\" set to \"IfNotPresent\" is allowed",
+        "template": "pod.yaml",
+        "expected": "pass",
+        "field_change_list": [
+            "spec.containers.[0].image=test:latest@sha256:4c0fdaa8b6341bfdeca5f18f7837462c80cff90527ee35ef185571e1c327beac",
+            "spec.containers.[0].imagePullPolicy=IfNotPresent"
+        ]
+    },
+    {
+        "name": "Pod having containers with image \"registry.example.com:5000/test:onlyletters@sha256:...\"(pinned by digest) and \"ImagePullPolicy\" set to \"Never\" is allowed",
+        "template": "pod.yaml",
+        "expected": "pass",
+        "field_change_list": [
+            "spec.containers.[0].image=registry.example.com:5000/test:onlyletters@sha256:4c0fdaa8b6341bfdeca5f18f7837462c80cff90527ee35ef185571e1c327beac",
+            "spec.containers.[0].imagePullPolicy=Never"
+        ]
+    },
+    {
+        "name": "Pod having initContainer with image \"test:latest@sha256:...\"(pinned by digest) and \"ImagePullPolicy\" set to \"IfNotPresent\" is allowed",
+        "template": "pod-with-init-container.yaml",
+        "expected": "pass",
+        "field_change_list": [
+            "spec.initContainers.[0].image=test:latest@sha256:4c0fdaa8b6341bfdeca5f18f7837462c80cff90527ee35ef185571e1c327beac",
+            "spec.initContainers.[0].imagePullPolicy=IfNotPresent"
+        ]
+    },
+    {
+        "name": "Deployment having containers with image \"test:latest@sha256:...\"(pinned by digest) and \"ImagePullPolicy\" set to \"IfNotPresent\" is allowed",
+        "template": "deployment.yaml",
+        "expected": "pass",
+        "field_change_list": [
+            "spec.template.spec.containers.[0].image=test:latest@sha256:4c0fdaa8b6341bfdeca5f18f7837462c80cff90527ee35ef185571e1c327beac",
+            "spec.template.spec.containers.[0].imagePullPolicy=IfNotPresent"
+        ]
+    },
+    {
+        "name": "CronJob having initContainer with image \"test:latest@sha256:...\"(pinned by digest) and \"ImagePullPolicy\" set to \"IfNotPresent\" is allowed",
+        "template": "cronjob.yaml",
+        "expected": "pass",
+        "field_change_list": [
+            "spec.jobTemplate.spec.template.spec.initContainers.[0].name=init",
+            "spec.jobTemplate.spec.template.spec.initContainers.[0].image=test:latest@sha256:4c0fdaa8b6341bfdeca5f18f7837462c80cff90527ee35ef185571e1c327beac",
+            "spec.jobTemplate.spec.template.spec.initContainers.[0].imagePullPolicy=IfNotPresent"
+        ]
     }
 ]
