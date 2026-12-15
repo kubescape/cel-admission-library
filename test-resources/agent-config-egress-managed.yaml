@@ -1,0 +1,7 @@
+apiVersion: kubescape.io/v1
+kind: ControlConfiguration
+metadata:
+  name: agent-test-config
+settings:
+  agentSandboxEgressMode:
+  - managed

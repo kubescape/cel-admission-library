@@ -1,0 +1,28 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: kubescape-c-0315-agent-sandbox-strict-egress
+  labels:
+    controlId: C-0315
+  annotations:
+    controlUrl: https://kubescape.io/docs/controls/c-0315/
+spec:
+  failurePolicy: Fail
+  paramKind:
+    apiVersion: kubescape.io/v1
+    kind: ControlConfiguration
+  matchConstraints:
+    resourceRules:
+    - apiGroups: ["extensions.agents.x-k8s.io"]
+      apiVersions: ["v1beta1"]
+      operations: ["CREATE", "UPDATE"]
+      resources: ["sandboxtemplates"]
+  validations:
+  - expression: >-
+      params == null || !has(params.settings) || !has(params.settings.agentSandboxEgressMode) ||
+      !('strict' in params.settings.agentSandboxEgressMode) ||
+      ((!has(object.spec.networkPolicyManagement) || object.spec.networkPolicyManagement == null ||
+        object.spec.networkPolicyManagement == 'Managed') &&
+       has(object.spec.networkPolicy) && object.spec.networkPolicy != null &&
+       has(object.spec.networkPolicy.egress) && object.spec.networkPolicy.egress == [])
+    message: In strict egress mode a SandboxTemplate must keep networkPolicyManagement Managed and set spec.networkPolicy.egress to an empty list. The managed default still permits public internet.

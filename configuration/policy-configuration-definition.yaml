@@ -15,6 +15,10 @@ spec:
             settings:
               type: object
               properties:
+                agentSandboxEgressMode:
+                  items:
+                    type: string
+                  type: array
                 cpuLimitMax:
                   type: number
                 cpuLimitMin:

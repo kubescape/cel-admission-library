@@ -1,0 +1,122 @@
+[
+  {
+    "name": "default configuration without agentSandboxEgressMode allows a template without a network policy",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-no-settings.yaml",
+    "expected": "pass",
+    "field_change_list": []
+  },
+  {
+    "name": "managed mode allows a template without a network policy",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-egress-managed.yaml",
+    "expected": "pass",
+    "field_change_list": []
+  },
+  {
+    "name": "managed mode allows a template with open egress",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-egress-managed.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.networkPolicy={\"egress\":[{}]}"
+    ]
+  },
+  {
+    "name": "empty mode list allows a template without a network policy",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-egress-empty.yaml",
+    "expected": "pass",
+    "field_change_list": []
+  },
+  {
+    "name": "strict mode allows an explicit empty egress list",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-egress-strict.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.networkPolicy={\"egress\":[]}"
+    ]
+  },
+  {
+    "name": "strict mode allows an empty egress list with networkPolicyManagement null",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-egress-strict.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.networkPolicy={\"egress\":[]}",
+      "spec.networkPolicyManagement=null"
+    ]
+  },
+  {
+    "name": "strict mode blocks a template without a network policy",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-egress-strict.yaml",
+    "expected": "fail",
+    "field_change_list": []
+  },
+  {
+    "name": "strict mode blocks an empty network policy without egress",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-egress-strict.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.networkPolicy={}"
+    ]
+  },
+  {
+    "name": "strict mode blocks a null egress list",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-egress-strict.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.networkPolicy={\"egress\":null}"
+    ]
+  },
+  {
+    "name": "strict mode blocks a null network policy",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-egress-strict.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.networkPolicy=null"
+    ]
+  },
+  {
+    "name": "strict mode blocks open egress",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-egress-strict.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.networkPolicy={\"egress\":[{}]}"
+    ]
+  },
+  {
+    "name": "strict mode blocks scoped egress",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-egress-strict.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.networkPolicy={\"egress\":[{\"to\":[{\"ipBlock\":{\"cidr\":\"10.0.0.0/8\"}}]}]}"
+    ]
+  },
+  {
+    "name": "strict mode blocks an empty egress list when networkPolicyManagement is Unmanaged",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-egress-strict.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.networkPolicy={\"egress\":[]}",
+      "spec.networkPolicyManagement=Unmanaged"
+    ]
+  },
+  {
+    "name": "strict mode blocks Unmanaged without a network policy",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-egress-strict.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.networkPolicyManagement=Unmanaged"
+    ]
+  }
+]

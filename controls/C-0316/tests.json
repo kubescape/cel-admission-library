@@ -1,0 +1,90 @@
+[
+  {
+    "name": "SandboxTemplate with both claim policies omitted is allowed",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "pass",
+    "field_change_list": []
+  },
+  {
+    "name": "SandboxTemplate with envVarsInjectionPolicy Allowed is allowed",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.envVarsInjectionPolicy=Allowed"
+    ]
+  },
+  {
+    "name": "SandboxTemplate with envVarsInjectionPolicy Disallowed is allowed",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.envVarsInjectionPolicy=Disallowed"
+    ]
+  },
+  {
+    "name": "SandboxTemplate with envVarsInjectionPolicy Overrides is blocked",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.envVarsInjectionPolicy=Overrides"
+    ]
+  },
+  {
+    "name": "SandboxTemplate with envVarsInjectionPolicy explicitly null is allowed",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.envVarsInjectionPolicy=null"
+    ]
+  },
+  {
+    "name": "SandboxTemplate with volumeClaimTemplatesPolicy Allowed is allowed",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.volumeClaimTemplatesPolicy=Allowed"
+    ]
+  },
+  {
+    "name": "SandboxTemplate with volumeClaimTemplatesPolicy Disallowed is allowed",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.volumeClaimTemplatesPolicy=Disallowed"
+    ]
+  },
+  {
+    "name": "SandboxTemplate with volumeClaimTemplatesPolicy Overrides is blocked",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.volumeClaimTemplatesPolicy=Overrides"
+    ]
+  },
+  {
+    "name": "SandboxTemplate with volumeClaimTemplatesPolicy explicitly null is allowed",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.volumeClaimTemplatesPolicy=null"
+    ]
+  },
+  {
+    "name": "SandboxTemplate with both policies set to Overrides is blocked",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.envVarsInjectionPolicy=Overrides",
+      "spec.volumeClaimTemplatesPolicy=Overrides"
+    ]
+  },
+  {
+    "name": "SandboxTemplate with Overrides on one policy and Disallowed on the other is blocked",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.envVarsInjectionPolicy=Disallowed",
+      "spec.volumeClaimTemplatesPolicy=Overrides"
+    ]
+  }
+]
