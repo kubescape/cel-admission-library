@@ -302,5 +302,101 @@
     "field_change_list": [
       "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":{\"egress\":[{\"to\":[{\"ipBlock\":{\"cidr\":\"10.0.0.0/24\"}},{\"podSelector\":{}}]}]}}"
     ]
+  },
+  {
+    "name": "universal IPv6 CIDR written as 0::/0 is denied",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":{\"egress\":[{\"to\":[{\"ipBlock\":{\"cidr\":\"0::/0\"}}]}]}}"
+    ]
+  },
+  {
+    "name": "universal IPv6 CIDR written out in full is denied",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":{\"egress\":[{\"to\":[{\"ipBlock\":{\"cidr\":\"0:0:0:0:0:0:0:0/0\"}}]}]}}"
+    ]
+  },
+  {
+    "name": "universal IPv6 CIDR written as ::0/0 is denied",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":{\"egress\":[{\"to\":[{\"ipBlock\":{\"cidr\":\"::0/0\"}}]}]}}"
+    ]
+  },
+  {
+    "name": "universal IPv6 CIDR with leading zeros is denied",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":{\"egress\":[{\"to\":[{\"ipBlock\":{\"cidr\":\"0000:0000:0000:0000:0000:0000:0000:0000/0\"}}]}]}}"
+    ]
+  },
+  {
+    "name": "noncanonical universal IPv6 CIDR with except ranges is denied",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":{\"egress\":[{\"to\":[{\"ipBlock\":{\"cidr\":\"0::/0\",\"except\":[\"fc00::/7\",\"fe80::/10\"]}}]}]}}"
+    ]
+  },
+  {
+    "name": "IPv4 CIDR with a zero prefix length and a non-zero address is denied",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":{\"egress\":[{\"to\":[{\"ipBlock\":{\"cidr\":\"10.0.0.0/0\"}}]}]}}"
+    ]
+  },
+  {
+    "name": "IPv6 CIDR with a zero prefix length and a non-zero address is denied",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":{\"egress\":[{\"to\":[{\"ipBlock\":{\"cidr\":\"2001:db8::/0\"}}]}]}}"
+    ]
+  },
+  {
+    "name": "scoped IPv6 CIDR is allowed",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":{\"egress\":[{\"to\":[{\"ipBlock\":{\"cidr\":\"2001:db8::/32\"}}]}]}}"
+    ]
+  },
+  {
+    "name": "scoped IPv6 unique local CIDR is allowed",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":{\"egress\":[{\"to\":[{\"ipBlock\":{\"cidr\":\"fd00::/8\"}}]}]}}"
+    ]
+  },
+  {
+    "name": "IPv6 CIDR whose prefix length ends in zero is allowed",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":{\"egress\":[{\"to\":[{\"ipBlock\":{\"cidr\":\"2001:db8::/120\"}}]}]}}"
+    ]
+  },
+  {
+    "name": "IPv4 CIDR with a prefix length of 8 is allowed",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":{\"egress\":[{\"to\":[{\"ipBlock\":{\"cidr\":\"10.0.0.0/8\"}}]}]}}"
+    ]
+  },
+  {
+    "name": "IPv4 CIDR with a prefix length of 30 is allowed",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":{\"egress\":[{\"to\":[{\"ipBlock\":{\"cidr\":\"10.1.2.0/30\"}}]}]}}"
+    ]
   }
 ]

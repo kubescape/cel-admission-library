@@ -32,7 +32,7 @@ spec:
       params == null || !has(params.settings) || !has(params.settings.imageRepositoryAllowList) ||
       size(params.settings.imageRepositoryAllowList) == 0 ||
       variables.images.all(c, !has(c.image) || c.image == '' ||
-        [(c.image.contains('/') && (c.image.split('/')[0].contains('.') || c.image.split('/')[0].contains(':') || c.image.split('/')[0] == 'localhost')) ? c.image : 'docker.io/' + c.image].exists(n,
+        [(c.image.contains('/') && (c.image.split('/')[0].contains('.') || c.image.split('/')[0].contains(':') || c.image.split('/')[0] == 'localhost' || c.image.split('/')[0] != c.image.split('/')[0].lowerAscii())) ? c.image : 'docker.io/' + c.image].exists(n,
           params.settings.imageRepositoryAllowList.exists(r,
             r.endsWith('/') ? n.startsWith(r) :
               (n.startsWith(r + '/') || (r.contains('/') && (n.startsWith(r + ':') || n.startsWith(r + '@'))) || n == r))))
@@ -40,5 +40,5 @@ spec:
   - expression: >-
       variables.images.all(c, !has(c.image) || c.image == '' || c.image.contains('@') ||
         [c.image.substring(c.image.lastIndexOf('/') + 1).split(':')].exists(p,
-          size(p) == 2 && p[1] != 'latest' && !variables.floating.exists(t, t == p[1])))
+          size(p) == 2 && p[1] != '' && p[1] != 'latest' && !variables.floating.exists(t, t == p[1])))
     message: Every SandboxTemplate container and init container image must be pinned to a digest or an explicit version tag. Untagged images, the latest tag and the tags in floatingImageTags are not allowed.

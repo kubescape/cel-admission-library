@@ -14,8 +14,8 @@ A SandboxTemplate runs code that is often untrusted, and the image decides what 
 
 ## What does this policy do:
 This Policy checks every container and init container of a SandboxTemplate, and denies the template when:
-* the image does not come from a registry in `imageRepositoryAllowList`. An image without a registry host, such as `python:3.11`, counts as `docker.io`. An entry that ends in `/` is a prefix. Any other entry matches the registry followed by `/`, and when it contains a path it also matches the entry followed by `:` or `@`, or the entry on its own.
-* the image is untagged, uses the `latest` tag, or uses a tag in `floatingImageTags`. An image that has a digest (`@sha256:...`) is always accepted by this check, whatever its tag.
+* the image does not come from a registry in `imageRepositoryAllowList`. An image without a registry host, such as `python:3.11`, counts as `docker.io`. As in Docker's reference parser, the first segment is a registry host when it contains a `.` or a `:`, is `localhost`, or contains an uppercase letter, so `REGISTRY/agent:1.0` comes from the registry `REGISTRY` and not from `docker.io`. An entry that ends in `/` is a prefix. Any other entry matches the registry followed by `/`, and when it contains a path it also matches the entry followed by `:` or `@`, or the entry on its own.
+* the image is untagged, has an empty tag (`agent:`), uses the `latest` tag, or uses a tag in `floatingImageTags`. An image that has a digest (`@sha256:...`) is always accepted by this check, whatever its tag.
 
 A registry port is part of the registry host, so `registry.example.com:5000/agent` is untagged. See also C-0313, which checks registries for Agent Sandbox and Agent Substrate resources and does not check tags.
 

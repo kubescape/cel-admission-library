@@ -16,7 +16,7 @@ This Policy denies a SandboxTemplate when:
 * `spec.networkPolicyManagement` is set to anything other than `Managed`. An omitted or `null` value means `Managed`.
 * `spec.networkPolicy` is missing or `null`, or is not an object.
 * `spec.networkPolicy.egress` is set and is not a list.
-* an egress rule has no scoped destination. A rule is scoped when its `to` list is not empty and every entry names a destination: an `ipBlock` with a `cidr` other than `0.0.0.0/0` and `::/0`, or a `podSelector` or `namespaceSelector` with a non-empty `matchLabels` or `matchExpressions`. A rule without `to`, an empty peer, an empty selector and a universal CIDR (even with `except` ranges) are not scoped.
+* an egress rule has no scoped destination. A rule is scoped when its `to` list is not empty and every entry names a destination: an `ipBlock` whose `cidr` has a prefix length above 0, or a `podSelector` or `namespaceSelector` with a non-empty `matchLabels` or `matchExpressions`. A rule without `to`, an empty peer, an empty selector and a universal CIDR (even with `except` ranges) are not scoped. Every CIDR with a prefix length of 0 is universal, however it is written, so `0.0.0.0/0`, `::/0`, `0::/0`, `0:0:0:0:0:0:0:0/0` and `10.0.0.0/0` are all rejected.
 
 A network policy with no egress rules (an empty list, a missing `egress` or a `null` `egress`) is allowed, because it grants no egress beyond the default deny. See also C-0314, which only requires the policy to be managed, and C-0315, which in strict mode requires `egress` to be an empty list.
 
