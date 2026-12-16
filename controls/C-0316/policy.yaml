@@ -1,0 +1,23 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: kubescape-c-0316-agent-sandbox-claim-overrides
+  labels:
+    controlId: C-0316
+  annotations:
+    controlUrl: https://kubescape.io/docs/controls/c-0316/
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+    - apiGroups: ["extensions.agents.x-k8s.io"]
+      apiVersions: ["v1beta1"]
+      operations: ["CREATE", "UPDATE"]
+      resources: ["sandboxtemplates"]
+  validations:
+  - expression: >-
+      !has(object.spec.envVarsInjectionPolicy) || object.spec.envVarsInjectionPolicy != 'Overrides'
+    message: SandboxTemplate envVarsInjectionPolicy must not be Overrides, because it lets a claim replace the template's environment variables.
+  - expression: >-
+      !has(object.spec.volumeClaimTemplatesPolicy) || object.spec.volumeClaimTemplatesPolicy != 'Overrides'
+    message: SandboxTemplate volumeClaimTemplatesPolicy must not be Overrides, because it lets a claim replace the template's volume claim templates.
