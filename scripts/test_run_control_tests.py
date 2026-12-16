@@ -21,6 +21,8 @@ state = json.loads(state_file.read_text())
 args = sys.argv[1:]
 state['calls'].append(args)
 
+TEST_POLICY_NAME = yaml.safe_load(Path('policy.yaml').read_text())['metadata']['name'] + '-control-test'
+
 
 def resource_key(obj, namespace=''):
     kind = obj.get('kind', 'Unknown')
@@ -38,7 +40,8 @@ def flag_value(flag):
 
 
 rc = 0
-cmd = args[0] if args else ''
+# Global flags can precede the verb, e.g. `kubectl --dry-run=server apply -f ...`.
+cmd = next((a for a in args if not a.startswith('-')), '')
 ns = flag_value('-n')
 
 if cmd == 'create':
@@ -60,7 +63,7 @@ if cmd == 'create':
         elif os.environ.get('DENY_JOB'):
             sys.stderr.write(
                 'The jobs "' + args[2] + '" is invalid: : ValidatingAdmissionPolicy '
-                "'kubescape-c-test-policy' with binding 'kubescape-c-test-policy-binding' denied request\n"
+                f"'{TEST_POLICY_NAME}' with binding '{TEST_POLICY_NAME}-binding' denied request\n"
             )
             rc = 1
 elif cmd == 'apply':
@@ -103,12 +106,15 @@ elif cmd == 'delete':
     target = flag_value('-f')
     ignore_not_found = '--ignore-not-found' in args
     fail_target = os.environ.get('FAIL_DELETE_TARGET', '')
-    if fail_target and target.endswith(fail_target):
+    obj = yaml.safe_load(Path(target).read_text()) if target else None
+    key = resource_key(obj, ns) if obj else ''
+    if fail_target == 'policy' and obj and obj.get('kind') == 'ValidatingAdmissionPolicy':
+        sys.stderr.write(f'error: simulated delete failure for {target}\n')
+        rc = 1
+    elif fail_target and target.endswith(fail_target):
         sys.stderr.write(f'error: simulated delete failure for {target}\n')
         rc = 1
     elif target:
-        obj = yaml.safe_load(Path(target).read_text())
-        key = resource_key(obj, ns)
         if key in state['resources']:
             del state['resources'][key]
         elif not ignore_not_found:
@@ -366,7 +372,7 @@ class RunControlTestsCleanupTests(unittest.TestCase):
         self.assertIn('only one of connect, resize and job_from_cronjob', result.stdout)
         self.assertEqual(state['namespaces'], [])
 
-    def test_failure_before_applying_policy_leaves_preexisting_policy_untouched(self):
+    def test_installed_release_policy_is_preserved(self):
         preexisting = {
             'ValidatingAdmissionPolicy::kubescape-c-test-policy': {
                 'apiVersion': 'admissionregistration.k8s.io/v1',
@@ -381,13 +387,47 @@ class RunControlTestsCleanupTests(unittest.TestCase):
                 'expected': 'pass',
             }
         ]
-        result, state = self.run_runner(tests, resources=preexisting, FAIL_CRD_APPLY='1')
-        self.assertNotEqual(result.returncode, 0)
+        result, state = self.run_runner(tests, resources=preexisting)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(state['resources'], preexisting)
         self.assertEqual(state['namespaces'], [])
         self.assertFalse(
-            any(c[0] == 'delete' and '-f' in c and 'policy.yaml' in c for c in state['calls'])
+            any('policy.yaml' in c for c in state['calls'] if c[0] in ('apply', 'delete'))
         )
+        self.assertTrue(
+            any(c[0] == 'get' and '-f' in c for c in state['calls'])
+        )
+
+    def test_refuses_existing_test_policy_identity(self):
+        preexisting = {
+            'ValidatingAdmissionPolicy::kubescape-c-test-policy-control-test': {
+                'apiVersion': 'admissionregistration.k8s.io/v1',
+                'kind': 'ValidatingAdmissionPolicy',
+                'metadata': {'name': 'kubescape-c-test-policy-control-test'},
+            }
+        }
+        tests = [{'name': 'Dry run test', 'template': 'pod.yaml', 'expected': 'pass'}]
+        result, state = self.run_runner(tests, resources=preexisting)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('test-owned policy already exists', result.stdout)
+        self.assertEqual(state['resources'], preexisting)
+        self.assertEqual(state['namespaces'], [])
+        # Only the configuration CRD was applied; no test-owned identity was.
+        self.assertEqual(len([c for c in state['calls'] if c[0] == 'apply']), 1)
+
+    def test_refuses_existing_test_binding_identity(self):
+        preexisting = {
+            'ValidatingAdmissionPolicyBinding::kubescape-c-test-policy-control-test-binding': {
+                'apiVersion': 'admissionregistration.k8s.io/v1',
+                'kind': 'ValidatingAdmissionPolicyBinding',
+                'metadata': {'name': 'kubescape-c-test-policy-control-test-binding'},
+            }
+        }
+        tests = [{'name': 'Dry run test', 'template': 'pod.yaml', 'expected': 'pass'}]
+        result, state = self.run_runner(tests, resources=preexisting)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('test-owned binding already exists', result.stdout)
+        self.assertEqual(state['resources'], preexisting)
 
     def test_independent_cleanup_continues_on_delete_error(self):
         tests = [
@@ -402,13 +442,13 @@ class RunControlTestsCleanupTests(unittest.TestCase):
                 },
             }
         ]
-        result, state = self.run_runner(tests, FAIL_DELETE_TARGET='policy.yaml')
+        result, state = self.run_runner(tests, FAIL_DELETE_TARGET='policy')
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn('Cleanup failed for kubectl delete --ignore-not-found -f policy.yaml', result.stdout)
-        # Only the policy should remain; binding, param, and Pod were still deleted.
+        self.assertIn('Cleanup failed for kubectl delete --ignore-not-found -f', result.stdout)
+        # Only the test-owned policy should remain; binding, param, and Pod were still deleted.
         self.assertEqual(
             list(state['resources'].keys()),
-            ['ValidatingAdmissionPolicy::kubescape-c-test-policy'],
+            ['ValidatingAdmissionPolicy::kubescape-c-test-policy-control-test'],
         )
         self.assertEqual(state['namespaces'], [])
 

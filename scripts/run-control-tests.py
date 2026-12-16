@@ -11,6 +11,10 @@ SCRIPTS_DIR = os.path.join('..', '..', 'scripts')
 TEST_RESOURCES_DIR = os.path.join('..', '..', 'test-resources')
 CONFIGURATION_DIR = os.path.join('..', '..', 'configuration')
 
+# Tests use their own policy identity so a control installed in the cluster is
+# never overwritten by the test apply or removed by the test cleanup.
+TEST_POLICY_SUFFIX = '-control-test'
+
 # Query parameters for tests that send a CONNECT request to a Pod subresource
 # ("connect": "exec" in tests.json) instead of applying the test object.
 CONNECT_QUERIES = {
@@ -53,6 +57,8 @@ try:
     # Open policy yaml
     with open(os.path.join('policy.yaml'), 'r') as f:
         policy = yaml.load(f, Loader=yaml.FullLoader)
+    release_policy_name = policy['metadata']['name']
+    policy_name = release_policy_name + TEST_POLICY_SUFFIX
 
     # Test result variable
     all_tests_passed = True
@@ -79,6 +85,7 @@ try:
         print('Running test: ' + name)
 
         test_object_yaml = None
+        test_policy_file_name = None
         policy_bind_temp_file_name = None
         param_file_name = None
         resize_object_yaml = None
@@ -103,11 +110,17 @@ try:
                 subprocess.check_call(['cp', os.path.join(TEST_RESOURCES_DIR, template), test_object_yaml])
             print('Generated test object: ' + test_object_yaml)
 
+            # Generate a test-owned copy of the policy. Applying or deleting this
+            # file must never touch the release policy with the original name.
+            with tempfile.NamedTemporaryFile() as temp_file:
+                test_policy_file_name = temp_file.name
+            subprocess.check_call([python_executable, os.path.join(SCRIPTS_DIR, 'change-yaml-field.py'), '-i', 'policy.yaml', '-o', test_policy_file_name, 'metadata.name=' + policy_name])
+            print('Generated test-owned policy: ' + test_policy_file_name)
+
             # Generate temporary file name for the binding file with tempfile
             with tempfile.NamedTemporaryFile() as temp_file:
                 policy_bind_temp_file_name = temp_file.name
             # Create the policy binding file
-            policy_name = policy['metadata']['name']
             policy_bind_change_list = ['spec.policyName=' + policy_name, 'metadata.name=' + policy_name + '-binding']
             if not test.get('omit_param_ref', False):
                 policy_bind_change_list.append('spec.paramRef.name=' + policy_name + '-params')
@@ -121,13 +134,25 @@ try:
             subprocess.check_call([python_executable, os.path.join(SCRIPTS_DIR, 'change-yaml-field.py'), '-i', os.path.join(TEST_RESOURCES_DIR, param_template), '-o', param_file_name] + param_file_change_list)
             print('Generated parameter file: ' + param_file_name)
 
+            # Refuse to reuse an identity that is already in the cluster. A
+            # pre-existing object would otherwise be overwritten and then
+            # deleted by this test's cleanup.
+            for label, manifest in (
+                ('policy', test_policy_file_name),
+                ('binding', policy_bind_temp_file_name),
+                ('parameters', param_file_name),
+            ):
+                probe = subprocess.run(['kubectl', 'get', '-f', manifest], capture_output=True, text=True)
+                if probe.returncode == 0:
+                    raise Exception('test-owned ' + label + ' already exists; refusing to overwrite it')
+
             # Run kubectl apply on the policy and policy binding
-            param_applied = True
             subprocess.check_call(['kubectl', 'apply', '-f', param_file_name])
-            binding_applied = True
+            param_applied = True
             subprocess.check_call(['kubectl', 'apply', '-f', policy_bind_temp_file_name])
+            binding_applied = True
+            subprocess.check_call(['kubectl', 'apply', '-f', test_policy_file_name])
             policy_applied = True
-            subprocess.check_call(['kubectl', 'apply', '-f', 'policy.yaml'])
 
             time.sleep(1)
 
@@ -263,8 +288,8 @@ try:
             # Delete each resource applied by this test independently so one
             # failure does not leave later resources behind to poison other tests.
             cleanup_commands = []
-            if policy_applied:
-                cleanup_commands.append(['kubectl', 'delete', '--ignore-not-found', '-f', 'policy.yaml'])
+            if policy_applied and test_policy_file_name and os.path.exists(test_policy_file_name):
+                cleanup_commands.append(['kubectl', 'delete', '--ignore-not-found', '-f', test_policy_file_name])
             if binding_applied and policy_bind_temp_file_name and os.path.exists(policy_bind_temp_file_name):
                 cleanup_commands.append(['kubectl', 'delete', '--ignore-not-found', '-f', policy_bind_temp_file_name])
             if param_applied and param_file_name and os.path.exists(param_file_name):
@@ -286,7 +311,7 @@ try:
                     os.remove(temp_path)
 
             if not DONT_CLEANUP:
-                for temp_path in (policy_bind_temp_file_name, test_object_yaml, param_file_name):
+                for temp_path in (test_policy_file_name, policy_bind_temp_file_name, test_object_yaml, param_file_name):
                     if temp_path and os.path.exists(temp_path):
                         os.remove(temp_path)
                 print(colored('Done', 'yellow'))
