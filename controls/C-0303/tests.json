@@ -1,0 +1,281 @@
+[
+  {
+    "name": "limits within the ceilings are allowed",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-ceilings.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"500m\",\"memory\":\"256Mi\"}}}]}}}"
+    ]
+  },
+  {
+    "name": "limits equal to the ceilings are allowed",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-ceilings.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"512Mi\"}}}]}}}"
+    ]
+  },
+  {
+    "name": "limits given as plain numbers and decimals are allowed",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-ceilings.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":0.5,\"memory\":\"256Mi\"}}}]}}}"
+    ]
+  },
+  {
+    "name": "integer CPU limit equal to the ceiling is allowed",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-ceilings.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":1,\"memory\":\"512Mi\"}}}]}}}"
+    ]
+  },
+  {
+    "name": "memory limit in an equivalent unit is allowed",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-ceilings.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1000m\",\"memory\":\"536870912\"}}}]}}}"
+    ]
+  },
+  {
+    "name": "every container within the ceilings is allowed",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-ceilings.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"500m\",\"memory\":\"256Mi\"}}},{\"name\":\"sidecar\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"250m\",\"memory\":\"128Mi\"}}}]}}}"
+    ]
+  },
+  {
+    "name": "template without containers is allowed",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-ceilings.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[]}}}"
+    ]
+  },
+  {
+    "name": "init container without limits is not checked",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-ceilings.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"500m\",\"memory\":\"256Mi\"}}}],\"initContainers\":[{\"name\":\"setup\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}]}}}"
+    ]
+  },
+  {
+    "name": "CPU limit above the ceiling is denied",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-ceilings.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"4000m\",\"memory\":\"256Mi\"}}}]}}}"
+    ]
+  },
+  {
+    "name": "CPU limit written with a k suffix above the ceiling is denied",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-ceilings.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1k\",\"memory\":\"256Mi\"}}}]}}}"
+    ]
+  },
+  {
+    "name": "CPU limit just above the ceiling is denied",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-ceilings.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1001m\",\"memory\":\"256Mi\"}}}]}}}"
+    ]
+  },
+  {
+    "name": "memory limit above the ceiling is denied",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-ceilings.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"500m\",\"memory\":\"4Gi\"}}}]}}}"
+    ]
+  },
+  {
+    "name": "memory limit written with an m suffix above the ceiling is denied",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-ceilings.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"500m\",\"memory\":\"1073741824000m\"}}}]}}}"
+    ]
+  },
+  {
+    "name": "memory limit just above the ceiling is denied",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-ceilings.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"500m\",\"memory\":\"513Mi\"}}}]}}}"
+    ]
+  },
+  {
+    "name": "second container above the ceiling is denied",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-ceilings.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"500m\",\"memory\":\"256Mi\"}}},{\"name\":\"sidecar\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"2\",\"memory\":\"256Mi\"}}}]}}}"
+    ]
+  },
+  {
+    "name": "missing CPU limit is denied",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-ceilings.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"memory\":\"256Mi\"}}}]}}}"
+    ]
+  },
+  {
+    "name": "missing memory limit is denied",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-ceilings.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"500m\"}}}]}}}"
+    ]
+  },
+  {
+    "name": "container without resources is denied",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-ceilings.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}]}}}"
+    ]
+  },
+  {
+    "name": "resources without limits is denied",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-ceilings.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"requests\":{\"cpu\":\"100m\",\"memory\":\"64Mi\"}}}]}}}"
+    ]
+  },
+  {
+    "name": "second container without limits is denied",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-ceilings.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"500m\",\"memory\":\"256Mi\"}}},{\"name\":\"sidecar\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}]}}}"
+    ]
+  },
+  {
+    "name": "null CPU limit is denied",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-ceilings.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":null,\"memory\":\"256Mi\"}}}]}}}"
+    ]
+  },
+  {
+    "name": "null memory limit is denied",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-ceilings.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"500m\",\"memory\":null}}}]}}}"
+    ]
+  },
+  {
+    "name": "empty CPU limit is denied",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-ceilings.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"\",\"memory\":\"256Mi\"}}}]}}}"
+    ]
+  },
+  {
+    "name": "empty memory limit is denied",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-ceilings.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"500m\",\"memory\":\"\"}}}]}}}"
+    ]
+  },
+  {
+    "name": "any one of several CPU maximums is enforced",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-ceilings-multiple.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"128Mi\"}}}]}}}"
+    ]
+  },
+  {
+    "name": "any one of several memory maximums is enforced",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-ceilings-multiple.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"250m\",\"memory\":\"512Mi\"}}}]}}}"
+    ]
+  },
+  {
+    "name": "limits below every maximum are allowed",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-ceilings-multiple.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"250m\",\"memory\":\"128Mi\"}}}]}}}"
+    ]
+  },
+  {
+    "name": "empty maximum lists set no ceiling",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-ceilings-empty.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"64\",\"memory\":\"256Gi\"}}}]}}}"
+    ]
+  },
+  {
+    "name": "missing settings set no ceiling",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-no-settings.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"64\",\"memory\":\"256Gi\"}}}]}}}"
+    ]
+  },
+  {
+    "name": "empty maximum lists still require limits",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-ceilings-empty.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"memory\":\"256Mi\"}}}]}}}"
+    ]
+  },
+  {
+    "name": "missing settings still require limits",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-no-settings.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}]}}}"
+    ]
+  }
+]

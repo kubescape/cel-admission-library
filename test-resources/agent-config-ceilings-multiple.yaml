@@ -1,0 +1,11 @@
+apiVersion: kubescape.io/v1
+kind: ControlConfiguration
+metadata:
+  name: agent-test-config
+settings:
+  sandboxCpuLimitMax:
+  - "2"
+  - 500m
+  sandboxMemoryLimitMax:
+  - 1Gi
+  - 256Mi

@@ -71,6 +71,14 @@ spec:
                   items:
                     type: string
                   type: array
+                sandboxCpuLimitMax:
+                  items:
+                    type: string
+                  type: array
+                sandboxMemoryLimitMax:
+                  items:
+                    type: string
+                  type: array
                 sensitiveInterfaces:
                   items:
                     type: string

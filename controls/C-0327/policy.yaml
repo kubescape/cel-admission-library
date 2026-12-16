@@ -1,0 +1,25 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: kubescape-c-0327-kagent-mcp-server-unauthenticated
+  labels:
+    controlId: C-0327
+  annotations:
+    controlUrl: https://kubescape.io/docs/controls/c-0327/
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+    - apiGroups: ["api.kagent.dev"]
+      apiVersions: ["v1alpha3"]
+      operations: ["CREATE", "UPDATE"]
+      resources: ["remotemcpservers"]
+  validations:
+  - expression: >-
+      (has(object.spec.tokenPassthrough) && object.spec.tokenPassthrough == true) ||
+      (has(object.spec.actorJwt) && type(object.spec.actorJwt) == map) ||
+      (has(object.spec.headersFrom) && type(object.spec.headersFrom) == list &&
+       object.spec.headersFrom.exists(h, type(h) == map && has(h.name) &&
+         (type(h.name) == string && (h.name.lowerAscii() == 'authorization' || h.name.lowerAscii().contains('api-key') || h.name.lowerAscii().contains('apikey') || h.name.lowerAscii().endsWith('token'))) &&
+         ((has(h.value) && type(h.value) == string && h.value != '') || (has(h.valueFrom) && type(h.valueFrom) == map))))
+    message: A Kagent RemoteMCPServer must declare authentication, by setting spec.tokenPassthrough to true, configuring spec.actorJwt, or adding an Authorization, API key or token header with a value to spec.headersFrom.

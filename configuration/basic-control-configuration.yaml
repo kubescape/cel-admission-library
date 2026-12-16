@@ -73,6 +73,11 @@ settings:
   - version
   - owner
   - env
+  # Match regolibrary's default-config-inputs.json: empty lists mean C-0303 only
+  # checks that every SandboxTemplate container sets CPU and memory limits.
+  # Add quantities such as 1000m or 512Mi to also enforce a ceiling.
+  sandboxCpuLimitMax: []
+  sandboxMemoryLimitMax: []
   sensitiveInterfaces:
   - nifi
   - argo-server

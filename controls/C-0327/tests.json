@@ -1,0 +1,178 @@
+[
+  {
+    "name": "Authorization header from a Secret is allowed",
+    "template": "agent-remote-mcp-server.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"description\":\"d\",\"protocol\":\"STREAMABLE_HTTP\",\"url\":\"https://mcp.example.com/mcp\",\"headersFrom\":[{\"name\":\"Authorization\",\"valueFrom\":{\"type\":\"Secret\",\"name\":\"mcp\",\"key\":\"token\"}}]}"
+    ]
+  },
+  {
+    "name": "Authorization header from a ConfigMap is allowed",
+    "template": "agent-remote-mcp-server.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"description\":\"d\",\"protocol\":\"STREAMABLE_HTTP\",\"url\":\"https://mcp.example.com/mcp\",\"headersFrom\":[{\"name\":\"Authorization\",\"valueFrom\":{\"type\":\"ConfigMap\",\"name\":\"mcp\",\"key\":\"token\"}}]}"
+    ]
+  },
+  {
+    "name": "inline Authorization header value is allowed",
+    "template": "agent-remote-mcp-server.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"description\":\"d\",\"protocol\":\"STREAMABLE_HTTP\",\"url\":\"https://mcp.example.com/mcp\",\"headersFrom\":[{\"name\":\"Authorization\",\"value\":\"Bearer abc\"}]}"
+    ]
+  },
+  {
+    "name": "lowercase authorization header is allowed",
+    "template": "agent-remote-mcp-server.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"description\":\"d\",\"protocol\":\"STREAMABLE_HTTP\",\"url\":\"https://mcp.example.com/mcp\",\"headersFrom\":[{\"name\":\"authorization\",\"valueFrom\":{\"type\":\"Secret\",\"name\":\"mcp\",\"key\":\"token\"}}]}"
+    ]
+  },
+  {
+    "name": "API key header next to a non-credential header is allowed",
+    "template": "agent-remote-mcp-server.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"description\":\"d\",\"protocol\":\"STREAMABLE_HTTP\",\"url\":\"https://mcp.example.com/mcp\",\"headersFrom\":[{\"name\":\"X-Tenant\",\"value\":\"acme\"},{\"name\":\"X-Api-Key\",\"valueFrom\":{\"type\":\"Secret\",\"name\":\"mcp\",\"key\":\"token\"}}]}"
+    ]
+  },
+  {
+    "name": "uppercase API key header is allowed",
+    "template": "agent-remote-mcp-server.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"description\":\"d\",\"protocol\":\"STREAMABLE_HTTP\",\"url\":\"https://mcp.example.com/mcp\",\"headersFrom\":[{\"name\":\"X-API-KEY\",\"valueFrom\":{\"type\":\"Secret\",\"name\":\"mcp\",\"key\":\"token\"}}]}"
+    ]
+  },
+  {
+    "name": "apikey header is allowed",
+    "template": "agent-remote-mcp-server.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"description\":\"d\",\"protocol\":\"STREAMABLE_HTTP\",\"url\":\"https://mcp.example.com/mcp\",\"headersFrom\":[{\"name\":\"X-ApiKey\",\"valueFrom\":{\"type\":\"Secret\",\"name\":\"mcp\",\"key\":\"token\"}}]}"
+    ]
+  },
+  {
+    "name": "header ending in token is allowed",
+    "template": "agent-remote-mcp-server.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"description\":\"d\",\"protocol\":\"STREAMABLE_HTTP\",\"url\":\"https://mcp.example.com/mcp\",\"headersFrom\":[{\"name\":\"X-Auth-Token\",\"valueFrom\":{\"type\":\"Secret\",\"name\":\"mcp\",\"key\":\"token\"}}]}"
+    ]
+  },
+  {
+    "name": "tokenPassthrough true is allowed",
+    "template": "agent-remote-mcp-server.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"description\":\"d\",\"protocol\":\"STREAMABLE_HTTP\",\"url\":\"https://mcp.example.com/mcp\",\"tokenPassthrough\":true}"
+    ]
+  },
+  {
+    "name": "actorJwt is allowed",
+    "template": "agent-remote-mcp-server.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"description\":\"d\",\"protocol\":\"STREAMABLE_HTTP\",\"url\":\"https://mcp.example.com/mcp\",\"actorJwt\":{\"audiences\":[\"mcp.example.com\"]}}"
+    ]
+  },
+  {
+    "name": "tokenPassthrough false with an Authorization header is allowed",
+    "template": "agent-remote-mcp-server.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"description\":\"d\",\"protocol\":\"STREAMABLE_HTTP\",\"url\":\"https://mcp.example.com/mcp\",\"tokenPassthrough\":false,\"headersFrom\":[{\"name\":\"Authorization\",\"valueFrom\":{\"type\":\"Secret\",\"name\":\"mcp\",\"key\":\"token\"}}]}"
+    ]
+  },
+  {
+    "name": "no authentication is denied",
+    "template": "agent-remote-mcp-server.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"description\":\"d\",\"protocol\":\"STREAMABLE_HTTP\",\"url\":\"https://mcp.example.com/mcp\"}"
+    ]
+  },
+  {
+    "name": "tokenPassthrough false is denied",
+    "template": "agent-remote-mcp-server.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"description\":\"d\",\"protocol\":\"STREAMABLE_HTTP\",\"url\":\"https://mcp.example.com/mcp\",\"tokenPassthrough\":false}"
+    ]
+  },
+  {
+    "name": "tokenPassthrough given as a string is denied",
+    "template": "agent-remote-mcp-server.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"description\":\"d\",\"protocol\":\"STREAMABLE_HTTP\",\"url\":\"https://mcp.example.com/mcp\",\"tokenPassthrough\":\"true\"}"
+    ]
+  },
+  {
+    "name": "null actorJwt is denied",
+    "template": "agent-remote-mcp-server.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"description\":\"d\",\"protocol\":\"STREAMABLE_HTTP\",\"url\":\"https://mcp.example.com/mcp\",\"actorJwt\":null}"
+    ]
+  },
+  {
+    "name": "empty headersFrom is denied",
+    "template": "agent-remote-mcp-server.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"description\":\"d\",\"protocol\":\"STREAMABLE_HTTP\",\"url\":\"https://mcp.example.com/mcp\",\"headersFrom\":[]}"
+    ]
+  },
+  {
+    "name": "null headersFrom is denied",
+    "template": "agent-remote-mcp-server.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"description\":\"d\",\"protocol\":\"STREAMABLE_HTTP\",\"url\":\"https://mcp.example.com/mcp\",\"headersFrom\":null}"
+    ]
+  },
+  {
+    "name": "non-credential header only is denied",
+    "template": "agent-remote-mcp-server.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"description\":\"d\",\"protocol\":\"STREAMABLE_HTTP\",\"url\":\"https://mcp.example.com/mcp\",\"headersFrom\":[{\"name\":\"X-Tenant\",\"value\":\"acme\"}]}"
+    ]
+  },
+  {
+    "name": "credential header with an empty value is denied",
+    "template": "agent-remote-mcp-server.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"description\":\"d\",\"protocol\":\"STREAMABLE_HTTP\",\"url\":\"https://mcp.example.com/mcp\",\"headersFrom\":[{\"name\":\"Authorization\",\"value\":\"\"}]}"
+    ]
+  },
+  {
+    "name": "credential header without a value or valueFrom is denied",
+    "template": "agent-remote-mcp-server.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"description\":\"d\",\"protocol\":\"STREAMABLE_HTTP\",\"url\":\"https://mcp.example.com/mcp\",\"headersFrom\":[{\"name\":\"Authorization\"}]}"
+    ]
+  },
+  {
+    "name": "credential header with a null valueFrom is denied",
+    "template": "agent-remote-mcp-server.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"description\":\"d\",\"protocol\":\"STREAMABLE_HTTP\",\"url\":\"https://mcp.example.com/mcp\",\"headersFrom\":[{\"name\":\"Authorization\",\"valueFrom\":null}]}"
+    ]
+  },
+  {
+    "name": "header whose name only starts with token is denied",
+    "template": "agent-remote-mcp-server.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"description\":\"d\",\"protocol\":\"STREAMABLE_HTTP\",\"url\":\"https://mcp.example.com/mcp\",\"headersFrom\":[{\"name\":\"Token-Id\",\"valueFrom\":{\"type\":\"Secret\",\"name\":\"mcp\",\"key\":\"token\"}}]}"
+    ]
+  }
+]
