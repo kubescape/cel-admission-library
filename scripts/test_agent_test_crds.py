@@ -7,7 +7,12 @@ import sys
 import tempfile
 import unittest
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[1]
+CRD_FIXTURE = ROOT / 'test-resources/agent-sandbox-test-crds.yaml'
+# Derive the count from the fixture, so adding a test CRD does not break this test.
+CRD_COUNT = sum(1 for doc in yaml.safe_load_all(CRD_FIXTURE.read_text()) if doc and doc.get('kind') == 'CustomResourceDefinition')
 
 MOCK = r'''
 import json, os, sys
@@ -54,7 +59,7 @@ class AgentCRDOwnershipTests(unittest.TestCase):
             script = 'source "$1"; setup_agent_test_crds "$2" || exit 1; ' + ending
             result = subprocess.run(['bash', '-c', script, 'test',
                                      str(ROOT / 'scripts/agent-test-crds.sh'),
-                                     str(ROOT / 'test-resources/agent-sandbox-test-crds.yaml')],
+                                     str(CRD_FIXTURE)],
                                     env=env, capture_output=True, text=True)
             return result, json.loads(state.read_text())
 
@@ -62,8 +67,8 @@ class AgentCRDOwnershipTests(unittest.TestCase):
         result, state = self.run_setup({'unrelated.example.com': {'production': True}})
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(state['objects'], {'unrelated.example.com': {'production': True}})
-        self.assertEqual(sum(c[0] == 'create' for c in state['calls']), 3)
-        self.assertEqual(sum(c[0] == 'wait' for c in state['calls']), 3)
+        self.assertEqual(sum(c[0] == 'create' for c in state['calls']), CRD_COUNT)
+        self.assertEqual(sum(c[0] == 'wait' for c in state['calls']), CRD_COUNT)
         self.assertFalse(any(c[0] == 'apply' for c in state['calls']))
 
     def test_existing_target_is_untouched(self):

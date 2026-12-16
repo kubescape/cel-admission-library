@@ -60,6 +60,7 @@ resources:
 - C-0195/policy.yaml
 - C-0197/policy.yaml
 - C-0297/policy.yaml
+- C-0303/policy.yaml
 - C-0309/policy.yaml
 - C-0311/policy.yaml
 - C-0312/policy.yaml
@@ -67,3 +68,4 @@ resources:
 - C-0314/policy.yaml
 - C-0315/policy.yaml
 - C-0316/policy.yaml
+- C-0327/policy.yaml

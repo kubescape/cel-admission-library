@@ -1,0 +1,17 @@
+apiVersion: api.kagent.dev/v1alpha3
+kind: RemoteMCPServer
+metadata:
+  name: test-remote-mcp-server
+  namespace: test-namespace
+  labels:
+    admission-policy-test: abc
+spec:
+  description: Test MCP server
+  protocol: STREAMABLE_HTTP
+  url: https://mcp.example.com/mcp
+  headersFrom:
+  - name: Authorization
+    valueFrom:
+      type: Secret
+      name: mcp
+      key: token

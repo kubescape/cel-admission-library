@@ -1,0 +1,42 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: kubescape-c-0303-agent-sandbox-resource-ceilings
+  labels:
+    controlId: C-0303
+  annotations:
+    controlUrl: https://kubescape.io/docs/controls/c-0303/
+spec:
+  failurePolicy: Fail
+  paramKind:
+    apiVersion: kubescape.io/v1
+    kind: ControlConfiguration
+  matchConstraints:
+    resourceRules:
+    - apiGroups: ["extensions.agents.x-k8s.io"]
+      apiVersions: ["v1beta1"]
+      operations: ["CREATE", "UPDATE"]
+      resources: ["sandboxtemplates"]
+  variables:
+  # Like the Rego rule, only spec.podTemplate.spec.containers is checked, not init containers.
+  - name: containers
+    expression: >-
+      has(object.spec.podTemplate) && has(object.spec.podTemplate.spec) &&
+      has(object.spec.podTemplate.spec.containers) ? object.spec.podTemplate.spec.containers : []
+  validations:
+  - expression: >-
+      variables.containers.all(c, (has(c.resources) && has(c.resources.limits) && 'cpu' in c.resources.limits && c.resources.limits['cpu'] != null && string(c.resources.limits['cpu']) != ''))
+    message: Every SandboxTemplate container must set a CPU limit.
+  - expression: >-
+      variables.containers.all(c, (has(c.resources) && has(c.resources.limits) && 'memory' in c.resources.limits && c.resources.limits['memory'] != null && string(c.resources.limits['memory']) != ''))
+    message: Every SandboxTemplate container must set a memory limit.
+  - expression: >-
+      params == null || !has(params.settings) || !has(params.settings.sandboxCpuLimitMax) || size(params.settings.sandboxCpuLimitMax) == 0 ||
+      variables.containers.all(c, !(has(c.resources) && has(c.resources.limits) && 'cpu' in c.resources.limits && c.resources.limits['cpu'] != null && string(c.resources.limits['cpu']) != '') ||
+        !params.settings.sandboxCpuLimitMax.exists(m, quantity(string(c.resources.limits['cpu'])).compareTo(quantity(m)) == 1))
+    message: A SandboxTemplate container CPU limit exceeds a configured maximum in sandboxCpuLimitMax.
+  - expression: >-
+      params == null || !has(params.settings) || !has(params.settings.sandboxMemoryLimitMax) || size(params.settings.sandboxMemoryLimitMax) == 0 ||
+      variables.containers.all(c, !(has(c.resources) && has(c.resources.limits) && 'memory' in c.resources.limits && c.resources.limits['memory'] != null && string(c.resources.limits['memory']) != '') ||
+        !params.settings.sandboxMemoryLimitMax.exists(m, quantity(string(c.resources.limits['memory'])).compareTo(quantity(m)) == 1))
+    message: A SandboxTemplate container memory limit exceeds a configured maximum in sandboxMemoryLimitMax.
