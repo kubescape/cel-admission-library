@@ -1,0 +1,326 @@
+[
+  {
+    "name": "image from an allowed registry is allowed",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-image-gcr.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/my-project/python-agent:3.11\"}]}}}"
+    ]
+  },
+  {
+    "name": "image without a registry host counts as docker.io",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-image-docker.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"python:3.11-slim\"}]}}}"
+    ]
+  },
+  {
+    "name": "library image counts as docker.io",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-image-docker.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"library/nginx:1.0\"}]}}}"
+    ]
+  },
+  {
+    "name": "docker.io image is denied when only gcr.io is allowed",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-image-gcr.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"python:3.11-slim\"}]}}}"
+    ]
+  },
+  {
+    "name": "unapproved registry is denied",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-image-gcr.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"evil-registry.example.com/malicious/agent:1.0\"}]}}}"
+    ]
+  },
+  {
+    "name": "one unapproved image among allowed ones is denied",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-image-gcr.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/my-project/agent:1.0\"},{\"name\":\"sidecar\",\"image\":\"untrusted.io/bad/image:2.0\"}]}}}"
+    ]
+  },
+  {
+    "name": "unapproved init container image is denied",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-image-gcr.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/my-project/agent:1.0\"}],\"initContainers\":[{\"name\":\"setup\",\"image\":\"evil-registry.example.com/init-setup:1.0\"}]}}}"
+    ]
+  },
+  {
+    "name": "approved init container image is allowed",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-image-gcr.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/my-project/agent:1.0\"}],\"initContainers\":[{\"name\":\"setup\",\"image\":\"gcr.io/my-project/init:1.0\"}]}}}"
+    ]
+  },
+  {
+    "name": "registry on an alternate port is denied",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-image-gcr.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io:5000/project/image:1.0\"}]}}}"
+    ]
+  },
+  {
+    "name": "look-alike registry name is denied",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-image-gcr.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcrXio/project/image:1.0\"}]}}}"
+    ]
+  },
+  {
+    "name": "localhost registry is denied when not allowed",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-image-gcr.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"localhost/app:1.0\"}]}}}"
+    ]
+  },
+  {
+    "name": "registry path prefix with a trailing slash is allowed",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-image-path-registries.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/team/app:1.0\"}]}}}"
+    ]
+  },
+  {
+    "name": "other path under the same registry is denied",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-image-path-registries.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/other/app:1.0\"}]}}}"
+    ]
+  },
+  {
+    "name": "registry path without a trailing slash is allowed",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-image-path-registries.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"registry.example.com/org/app:1.0\"}]}}}"
+    ]
+  },
+  {
+    "name": "path-like registry followed by a tag is allowed",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-image-path-registries.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"registry.example.com/org:1.0\"}]}}}"
+    ]
+  },
+  {
+    "name": "path-like registry followed by a digest is allowed",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-image-path-registries.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"registry.example.com/org@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}]}}}"
+    ]
+  },
+  {
+    "name": "path that only starts with the registry path is denied",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-image-path-registries.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"registry.example.com/organization/app:1.0\"}]}}}"
+    ]
+  },
+  {
+    "name": "empty allowlist does not check registries",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-registries-empty.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"evil-registry.example.com/malicious/agent:1.0\"}]}}}"
+    ]
+  },
+  {
+    "name": "missing settings do not check registries",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-no-settings.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"evil-registry.example.com/malicious/agent:1.0\"}]}}}"
+    ]
+  },
+  {
+    "name": "versioned tag is allowed",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-image-gcr.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/my-project/python-agent:3.11.1\"}]}}}"
+    ]
+  },
+  {
+    "name": "digest is allowed",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-image-gcr.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/my-project/python-agent@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}]}}}"
+    ]
+  },
+  {
+    "name": "tag together with a digest is allowed",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-image-gcr.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/my-project/python-agent:latest@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}]}}}"
+    ]
+  },
+  {
+    "name": "registry port with a version tag is allowed",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-no-settings.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"registry.example.com:5000/agent:v1\"}]}}}"
+    ]
+  },
+  {
+    "name": "untagged image is denied",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-image-gcr.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/my-project/python-agent\"}]}}}"
+    ]
+  },
+  {
+    "name": "latest tag is denied",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-image-gcr.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/my-project/python-agent:latest\"}]}}}"
+    ]
+  },
+  {
+    "name": "registry port without a tag is denied",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-no-settings.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"registry.example.com:5000/agent\"}]}}}"
+    ]
+  },
+  {
+    "name": "latest among versioned images is denied",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-image-gcr.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/my-project/agent:1.2.3\"},{\"name\":\"sidecar\",\"image\":\"gcr.io/my-project/tools:latest\"}]}}}"
+    ]
+  },
+  {
+    "name": "untagged init container image is denied",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-image-gcr.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/my-project/agent:1.0\"}],\"initContainers\":[{\"name\":\"setup\",\"image\":\"gcr.io/my-project/init\"}]}}}"
+    ]
+  },
+  {
+    "name": "dev tag is allowed when no floating tags are configured",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-image-gcr.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/my-project/agent:dev\"}]}}}"
+    ]
+  },
+  {
+    "name": "configured floating tag dev is denied",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-image-gcr-floating.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/my-project/agent:dev\"}]}}}"
+    ]
+  },
+  {
+    "name": "configured floating tag nightly is denied",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-image-gcr-floating.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/my-project/agent:nightly\"}]}}}"
+    ]
+  },
+  {
+    "name": "floating tag among versioned images is denied",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-image-gcr-floating.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/my-project/agent:v1.2.3\"},{\"name\":\"sidecar\",\"image\":\"gcr.io/my-project/tools:dev\"}]}}}"
+    ]
+  },
+  {
+    "name": "versioned tag is allowed when floating tags are configured",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-image-gcr-floating.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/my-project/agent:v1.2.3\"}]}}}"
+    ]
+  },
+  {
+    "name": "floating tag with a digest is allowed",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-image-gcr-floating.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/my-project/agent:dev@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}]}}}"
+    ]
+  },
+  {
+    "name": "missing settings still deny the latest tag",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-no-settings.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/my-project/agent:latest\"}]}}}"
+    ]
+  },
+  {
+    "name": "template without containers is allowed",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "agent-config-image-gcr.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[]}}}"
+    ]
+  }
+]

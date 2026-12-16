@@ -1,0 +1,306 @@
+[
+  {
+    "name": "empty egress list is allowed",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":{\"egress\":[]}}"
+    ]
+  },
+  {
+    "name": "empty network policy is allowed",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":{}}"
+    ]
+  },
+  {
+    "name": "network policy with only ingress is allowed",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":{\"ingress\":[{\"from\":[{\"ipBlock\":{\"cidr\":\"10.0.0.0/24\"}}]}]}}"
+    ]
+  },
+  {
+    "name": "scoped ipBlock egress is allowed",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":{\"egress\":[{\"to\":[{\"ipBlock\":{\"cidr\":\"10.0.0.0/24\"}}],\"ports\":[{\"port\":443,\"protocol\":\"TCP\"}]}]}}"
+    ]
+  },
+  {
+    "name": "scoped podSelector egress is allowed",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":{\"egress\":[{\"to\":[{\"podSelector\":{\"matchLabels\":{\"app\":\"trusted\"}}}]}]}}"
+    ]
+  },
+  {
+    "name": "scoped namespaceSelector egress is allowed",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":{\"egress\":[{\"to\":[{\"namespaceSelector\":{\"matchLabels\":{\"team\":\"trusted\"}}}]}]}}"
+    ]
+  },
+  {
+    "name": "selector with matchExpressions is allowed",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":{\"egress\":[{\"to\":[{\"podSelector\":{\"matchExpressions\":[{\"key\":\"app\",\"operator\":\"Exists\"}]}}]}]}}"
+    ]
+  },
+  {
+    "name": "several scoped rules and peers are allowed",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":{\"egress\":[{\"to\":[{\"ipBlock\":{\"cidr\":\"10.0.0.0/24\"}}],\"ports\":[{\"port\":443,\"protocol\":\"TCP\"}]},{\"to\":[{\"podSelector\":{\"matchLabels\":{\"a\":\"b\"}}},{\"ipBlock\":{\"cidr\":\"10.1.0.0/16\"}}]}]}}"
+    ]
+  },
+  {
+    "name": "omitted management with a scoped policy is allowed",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicy\":{\"egress\":[{\"to\":[{\"ipBlock\":{\"cidr\":\"10.0.0.0/24\"}}],\"ports\":[{\"port\":443,\"protocol\":\"TCP\"}]}]}}"
+    ]
+  },
+  {
+    "name": "null management with a scoped policy is allowed",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":null,\"networkPolicy\":{\"egress\":[{\"to\":[{\"ipBlock\":{\"cidr\":\"10.0.0.0/24\"}}],\"ports\":[{\"port\":443,\"protocol\":\"TCP\"}]}]}}"
+    ]
+  },
+  {
+    "name": "null egress is allowed",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":{\"egress\":null}}"
+    ]
+  },
+  {
+    "name": "ipBlock with a universal CIDR next to a pod selector is allowed",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":{\"egress\":[{\"to\":[{\"ipBlock\":{\"cidr\":\"0.0.0.0/0\"},\"podSelector\":{\"matchLabels\":{\"app\":\"x\"}}}]}]}}"
+    ]
+  },
+  {
+    "name": "Unmanaged network policy is denied",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Unmanaged\"}"
+    ]
+  },
+  {
+    "name": "unknown management value is denied",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"SemiManaged\"}"
+    ]
+  },
+  {
+    "name": "Unmanaged with a scoped policy is denied",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Unmanaged\",\"networkPolicy\":{\"egress\":[{\"to\":[{\"ipBlock\":{\"cidr\":\"10.0.0.0/24\"}}],\"ports\":[{\"port\":443,\"protocol\":\"TCP\"}]}]}}"
+    ]
+  },
+  {
+    "name": "Managed without a network policy is denied",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\"}"
+    ]
+  },
+  {
+    "name": "omitted management without a network policy is denied",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}}}"
+    ]
+  },
+  {
+    "name": "null network policy is denied",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":null}"
+    ]
+  },
+  {
+    "name": "network policy that is a list is denied",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":[]}"
+    ]
+  },
+  {
+    "name": "egress that is an object is denied",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":{\"egress\":{}}}"
+    ]
+  },
+  {
+    "name": "egress that is a string is denied",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":{\"egress\":\"all\"}}"
+    ]
+  },
+  {
+    "name": "egress rule without to is denied",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":{\"egress\":[{\"ports\":[{\"port\":53,\"protocol\":\"UDP\"}]}]}}"
+    ]
+  },
+  {
+    "name": "empty egress rule is denied",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":{\"egress\":[{}]}}"
+    ]
+  },
+  {
+    "name": "empty to list is denied",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":{\"egress\":[{\"to\":[]}]}}"
+    ]
+  },
+  {
+    "name": "empty peer is denied",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":{\"egress\":[{\"to\":[{}]}]}}"
+    ]
+  },
+  {
+    "name": "empty ipBlock is denied",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":{\"egress\":[{\"to\":[{\"ipBlock\":{}}]}]}}"
+    ]
+  },
+  {
+    "name": "empty pod selector is denied",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":{\"egress\":[{\"to\":[{\"podSelector\":{}}]}]}}"
+    ]
+  },
+  {
+    "name": "empty namespace selector is denied",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":{\"egress\":[{\"to\":[{\"namespaceSelector\":{}}]}]}}"
+    ]
+  },
+  {
+    "name": "selector with empty matchLabels is denied",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":{\"egress\":[{\"to\":[{\"podSelector\":{\"matchLabels\":{}}}]}]}}"
+    ]
+  },
+  {
+    "name": "selector with empty matchExpressions is denied",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":{\"egress\":[{\"to\":[{\"podSelector\":{\"matchExpressions\":[]}}]}]}}"
+    ]
+  },
+  {
+    "name": "universal IPv4 CIDR is denied",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":{\"egress\":[{\"to\":[{\"ipBlock\":{\"cidr\":\"0.0.0.0/0\"}}]}]}}"
+    ]
+  },
+  {
+    "name": "universal IPv4 CIDR with an empty except list is denied",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":{\"egress\":[{\"to\":[{\"ipBlock\":{\"cidr\":\"0.0.0.0/0\",\"except\":[]}}]}]}}"
+    ]
+  },
+  {
+    "name": "universal IPv4 CIDR with except ranges and ports is denied",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":{\"egress\":[{\"to\":[{\"ipBlock\":{\"cidr\":\"0.0.0.0/0\",\"except\":[\"10.0.0.0/8\",\"172.16.0.0/12\",\"192.168.0.0/16\"]}}],\"ports\":[{\"port\":443,\"protocol\":\"TCP\"}]}]}}"
+    ]
+  },
+  {
+    "name": "universal IPv6 CIDR is denied",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":{\"egress\":[{\"to\":[{\"ipBlock\":{\"cidr\":\"::/0\"}}]}]}}"
+    ]
+  },
+  {
+    "name": "universal IPv6 CIDR with an empty except list is denied",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":{\"egress\":[{\"to\":[{\"ipBlock\":{\"cidr\":\"::/0\",\"except\":[]}}]}]}}"
+    ]
+  },
+  {
+    "name": "universal IPv6 CIDR with except ranges and ports is denied",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":{\"egress\":[{\"to\":[{\"ipBlock\":{\"cidr\":\"::/0\",\"except\":[\"fc00::/7\",\"fe80::/10\"]}}],\"ports\":[{\"port\":443,\"protocol\":\"TCP\"}]}]}}"
+    ]
+  },
+  {
+    "name": "second rule without a scoped destination is denied",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":{\"egress\":[{\"to\":[{\"ipBlock\":{\"cidr\":\"10.0.0.0/24\"}}],\"ports\":[{\"port\":443,\"protocol\":\"TCP\"}]},{\"ports\":[{\"port\":443}]}]}}"
+    ]
+  },
+  {
+    "name": "one unscoped peer among scoped ones is denied",
+    "template": "agent-sandbox-template.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"256Mi\"}}}]}},\"networkPolicyManagement\":\"Managed\",\"networkPolicy\":{\"egress\":[{\"to\":[{\"ipBlock\":{\"cidr\":\"10.0.0.0/24\"}},{\"podSelector\":{}}]}]}}"
+    ]
+  }
+]
