@@ -23,6 +23,8 @@ While usage of the latest tag is not generally recommended, in some cases this i
 
 * Note as well that some vendors don't use the word latest in the tag. Some other word may also behave like the latest. For example, Redis uses redis:alpine to signify the latest. Therefore, this policy treats any word that does not contain digits as the latest. If no tag is specified, the image is treated as latest too.
 
+* An image pinned by digest, such as `nginx:latest@sha256:...`, is allowed with any `imagePullPolicy`. Kubernetes pulls and runs the image with that digest, so a cached copy can't be stale, whatever the tag says.
+
 
 ## Implementing this policy in the Cluster:
 [Refer here for using the policy in the cluster](https://github.com/kubescape/cel-admission-library#using-the-library)
