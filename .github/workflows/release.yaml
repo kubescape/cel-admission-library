@@ -23,6 +23,9 @@ jobs:
         with:
           kubernetes-version: v1.31.1
 
+      - name: Verify rendered API versions
+        run: ./scripts/verify-release-bundles.sh
+
       - name: Create release artifacts
         run: |
           mkdir release

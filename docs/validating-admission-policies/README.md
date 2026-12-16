@@ -20,6 +20,30 @@ minikube start --kubernetes-version=v1.28.0-rc.1 --extra-config=apiserver.runtim
 
 You don't need to do anything, *VAP* is available out of the box 😉
 
+### Release bundles and version-specific limitations
+
+Release artifacts are rendered from the overlays in `apis/`. Each overlay now patches every bundled `ValidatingAdmissionPolicy`, including policies authored with the GA `v1` API:
+
+| Overlay | Rendered `apiVersion` | Intended cluster |
+|---|---|---|
+| `apis/k8s-v1` | `admissionregistration.k8s.io/v1` | 1.30 and above (GA) |
+| `apis/k8s-v1beta1` | `admissionregistration.k8s.io/v1beta1` | 1.28/1.29 with the beta API enabled |
+| `apis/k8s-v1alpha1` | `admissionregistration.k8s.io/v1alpha1` | 1.28/1.29 with the alpha API enabled; see field limits below for 1.26/1.27 |
+| `apis/x-k8s-v1alpha1` | `admissionregistration.x-k8s.io/v1alpha1` | early alpha clusters; same field limits as `v1alpha1` below |
+
+The embedded policy fields also matter, not just `apiVersion`:
+
+- `spec.variables` is used by 40 of the 76 bundled policies. It exists in `v1beta1` and in `v1alpha1` from Kubernetes 1.28, but not in the 1.26/1.27 alpha APIs. Do not apply those policies to 1.26/1.27 clusters.
+- `validations[].messageExpression` is used by 42 policies. It exists in `v1beta1` and in `v1alpha1` from Kubernetes 1.27; 1.26 alpha clusters only accept a static `message`.
+- 30 policies use neither field and are the compatible subset for 1.26/1.27 alpha clusters. All 76 policies are supported by the `v1beta1` (1.28/1.29) and `v1` (1.30+) bundles.
+- `validations[].reason` (used by C-0012) is available in every alpha, beta and GA API version covered by these overlays.
+
+`scripts/verify-release-bundles.sh` renders every overlay and checks that its policies use the expected API version. It runs in CI and before release artifacts are created:
+
+```sh
+./scripts/verify-release-bundles.sh
+```
+
 ## Overview
 
 We suggest reading:
