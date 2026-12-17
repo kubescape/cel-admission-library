@@ -4,6 +4,7 @@ import os
 import sys
 import time
 import tempfile
+import uuid
 from termcolor import colored
 
 
@@ -43,6 +44,89 @@ if not os.path.exists(SCRIPTS_DIR):
 if not os.path.exists(TEST_RESOURCES_DIR):
     raise Exception('Test resources folder not found')
 
+# Every identity used by a run carries this marker. Creation is create-only so a
+# resource that appears after preflight is never overwritten, and cleanup checks
+# the marker and UID so it never removes a foreign object or a later successor.
+OWNER_LABEL = 'cel-admission-library.kubescape.io/test-run'
+
+
+def confirmed_absent(label, manifest):
+    """Abort unless kubectl positively confirms the test-owned identity is absent."""
+    proc = subprocess.run(
+        ['kubectl', 'get', '--ignore-not-found', '-o', 'name', '-f', manifest],
+        capture_output=True, text=True,
+    )
+    if proc.returncode != 0:
+        raise Exception(
+            'could not confirm test-owned ' + label + ' is absent: '
+            + (proc.stderr or proc.stdout).strip()
+        )
+    if proc.stdout.strip():
+        raise Exception('test-owned ' + label + ' already exists; refusing to overwrite it')
+
+
+def read_test_object(manifest):
+    """Return the live object, {} when confirmed absent, or None on lookup error."""
+    proc = subprocess.run(
+        ['kubectl', 'get', '--ignore-not-found', '-o', 'json', '-f', manifest],
+        capture_output=True, text=True,
+    )
+    if proc.returncode != 0:
+        return None
+    output = proc.stdout.strip()
+    return json.loads(output) if output else {}
+
+
+def create_test_object(label, manifest, run_id):
+    """Create-only write; reconcile an ambiguous response against our marker.
+
+    Returns (uid, error). When error is set the write may still have committed;
+    the returned marker is enough for cleanup to decide whether it is ours.
+    """
+    proc = subprocess.run(['kubectl', 'create', '-f', manifest], capture_output=True, text=True)
+    obj = read_test_object(manifest)
+    message = (proc.stderr or proc.stdout).strip()
+    if obj is None:
+        return '', 'failed to create test-owned ' + label + ': ' + (message or 'unknown error') + ' (ownership lookup failed)'
+    if not obj:
+        return '', 'failed to create test-owned ' + label + ': ' + (message or 'object not found after create')
+    metadata = obj.get('metadata', {})
+    if metadata.get('labels', {}).get(OWNER_LABEL) != run_id:
+        return '', 'failed to create test-owned ' + label + ': identity belongs to another owner: ' + message
+    uid = metadata.get('uid', '')
+    if proc.returncode != 0:
+        # The API committed the write but kubectl lost the response. Report the
+        # error while keeping this instance eligible for ownership-checked cleanup.
+        return uid, 'lost response while creating test-owned ' + label + ': ' + message
+    return uid, ''
+
+
+def cleanup_owned_resource(label, manifest, run_id, uid):
+    """Delete only this run's instance. Returns False when cleanup could not be verified."""
+    obj = read_test_object(manifest)
+    if obj is None:
+        print(colored('Cleanup failed for ' + label + ': ownership lookup failed', 'red'))
+        return False
+    if not obj:
+        return True
+    metadata = obj.get('metadata', {})
+    if metadata.get('labels', {}).get(OWNER_LABEL) != run_id:
+        return True  # a foreign object now owns this name; leave it untouched
+    if uid and metadata.get('uid') != uid:
+        return True  # replaced after our write; never delete a successor
+    proc = subprocess.run(
+        ['kubectl', 'delete', '--ignore-not-found', '-f', manifest],
+        capture_output=True, text=True,
+    )
+    if proc.returncode != 0:
+        print(colored(
+            'Cleanup failed for kubectl delete --ignore-not-found -f ' + manifest
+            + ': ' + proc.stderr.strip(), 'red',
+        ))
+        return False
+    return True
+
+
 # Open tests.json file and read it into a variable
 with open('tests.json', 'r') as f:
     tests = json.load(f)
@@ -62,6 +146,9 @@ try:
 
     # Test result variable
     all_tests_passed = True
+
+    # One ownership marker per run; cleanup only removes objects carrying it.
+    run_id = uuid.uuid4().hex
 
     # Loop through the tests
     for test in tests:
@@ -90,9 +177,7 @@ try:
         param_file_name = None
         resize_object_yaml = None
         patch_file = None
-        param_applied = False
-        binding_applied = False
-        policy_applied = False
+        owned = {}
         object_existed = False
         object_apply_attempted = False
         test_passed = False
@@ -134,25 +219,34 @@ try:
             subprocess.check_call([python_executable, os.path.join(SCRIPTS_DIR, 'change-yaml-field.py'), '-i', os.path.join(TEST_RESOURCES_DIR, param_template), '-o', param_file_name] + param_file_change_list)
             print('Generated parameter file: ' + param_file_name)
 
-            # Refuse to reuse an identity that is already in the cluster. A
-            # pre-existing object would otherwise be overwritten and then
-            # deleted by this test's cleanup.
-            for label, manifest in (
-                ('policy', test_policy_file_name),
-                ('binding', policy_bind_temp_file_name),
-                ('parameters', param_file_name),
-            ):
-                probe = subprocess.run(['kubectl', 'get', '-f', manifest], capture_output=True, text=True)
-                if probe.returncode == 0:
-                    raise Exception('test-owned ' + label + ' already exists; refusing to overwrite it')
+            # Mark every generated identity with this run's ownership label so
+            # cleanup can tell our instances apart from anything at the same name.
+            manifests = {
+                'policy': test_policy_file_name,
+                'binding': policy_bind_temp_file_name,
+                'parameters': param_file_name,
+            }
+            for manifest in manifests.values():
+                with open(manifest, 'r') as f:
+                    obj = yaml.load(f, Loader=yaml.FullLoader)
+                obj.setdefault('metadata', {}).setdefault('labels', {})[OWNER_LABEL] = run_id
+                with open(manifest, 'w') as f:
+                    yaml.dump(obj, f)
 
-            # Run kubectl apply on the policy and policy binding
-            subprocess.check_call(['kubectl', 'apply', '-f', param_file_name])
-            param_applied = True
-            subprocess.check_call(['kubectl', 'apply', '-f', policy_bind_temp_file_name])
-            binding_applied = True
-            subprocess.check_call(['kubectl', 'apply', '-f', test_policy_file_name])
-            policy_applied = True
+            # Abort on any lookup error and refuse any identity that exists. Only
+            # a positively confirmed absence allows the writes below to proceed.
+            for label, manifest in manifests.items():
+                confirmed_absent(label, manifest)
+
+            # Create-only: if another client takes a name after preflight the
+            # write fails instead of overwriting it. Record ownership before
+            # raising so even a lost response remains cleanup-eligible.
+            for label in ('parameters', 'binding', 'policy'):
+                manifest = manifests[label]
+                uid, error = create_test_object(label, manifest, run_id)
+                owned[label] = (manifest, uid)
+                if error:
+                    raise Exception(error)
 
             time.sleep(1)
 
@@ -285,15 +379,15 @@ try:
                 print(colored('Test passed!','green'))
         finally:
             print(colored('Cleaning up...', 'yellow'))
-            # Delete each resource applied by this test independently so one
+            # Delete each resource created by this test independently so one
             # failure does not leave later resources behind to poison other tests.
+            # Only this run's instances (same marker and UID) are removed.
             cleanup_commands = []
-            if policy_applied and test_policy_file_name and os.path.exists(test_policy_file_name):
-                cleanup_commands.append(['kubectl', 'delete', '--ignore-not-found', '-f', test_policy_file_name])
-            if binding_applied and policy_bind_temp_file_name and os.path.exists(policy_bind_temp_file_name):
-                cleanup_commands.append(['kubectl', 'delete', '--ignore-not-found', '-f', policy_bind_temp_file_name])
-            if param_applied and param_file_name and os.path.exists(param_file_name):
-                cleanup_commands.append(['kubectl', 'delete', '--ignore-not-found', '-f', param_file_name])
+            for label in ('policy', 'binding', 'parameters'):
+                if label in owned:
+                    manifest, uid = owned[label]
+                    if os.path.exists(manifest) and not cleanup_owned_resource(label, manifest, run_id, uid):
+                        all_tests_passed = False
             if creates_object and object_apply_attempted and not object_existed and test_object_yaml and os.path.exists(test_object_yaml):
                 cleanup_commands.append(
                     ['kubectl', 'delete'] + namespace_args

@@ -22,6 +22,7 @@ args = sys.argv[1:]
 state['calls'].append(args)
 
 TEST_POLICY_NAME = yaml.safe_load(Path('policy.yaml').read_text())['metadata']['name'] + '-control-test'
+OWNER_LABEL = 'cel-admission-library.kubescape.io/test-run'
 
 
 def resource_key(obj, namespace=''):
@@ -39,8 +40,21 @@ def flag_value(flag):
     return ''
 
 
+def target_matches(spec, obj):
+    kind = obj.get('kind', '')
+    name = obj.get('metadata', {}).get('name', '')
+    roles = {
+        'policy': kind == 'ValidatingAdmissionPolicy',
+        'binding': kind == 'ValidatingAdmissionPolicyBinding',
+        'params': name.endswith('-params'),
+        'parameters': name.endswith('-params'),
+    }
+    if spec in roles:
+        return roles[spec]
+    return name.endswith(spec)
+
+
 rc = 0
-# Global flags can precede the verb, e.g. `kubectl --dry-run=server apply -f ...`.
 cmd = next((a for a in args if not a.startswith('-')), '')
 ns = flag_value('-n')
 
@@ -66,6 +80,32 @@ if cmd == 'create':
                 f"'{TEST_POLICY_NAME}' with binding '{TEST_POLICY_NAME}-binding' denied request\n"
             )
             rc = 1
+    else:
+        target = flag_value('-f')
+        if target:
+            obj = yaml.safe_load(Path(target).read_text())
+            key = resource_key(obj, ns)
+            if key in state['resources']:
+                sys.stderr.write(f'Error from server (AlreadyExists): object "{key}" already exists\n')
+                rc = 1
+            else:
+                stored = json.loads(json.dumps(obj))
+                foreign = os.environ.get('FOREIGN_CREATE_TARGET', '')
+                if foreign and target_matches(foreign, obj):
+                    # Another client takes the name between preflight and create.
+                    stored.setdefault('metadata', {}).setdefault('labels', {})[OWNER_LABEL] = 'someone-else'
+                    state['resources'][key] = stored
+                    sys.stderr.write(f'Error from server (AlreadyExists): object "{key}" already exists\n')
+                    rc = 1
+                else:
+                    state['uid_counter'] = state.get('uid_counter', 0) + 1
+                    stored.setdefault('metadata', {})['uid'] = 'uid-' + str(state['uid_counter'])
+                    state['resources'][key] = stored
+                    lost = os.environ.get('LOST_CREATE_TARGET', '')
+                    if lost and target_matches(lost, obj):
+                        # Server commits the write, but the response never reaches kubectl.
+                        sys.stderr.write(f'error: lost response creating {key}\n')
+                        rc = 1
 elif cmd == 'apply':
     dry_run = any(a.startswith('--dry-run') for a in args)
     target = flag_value('-f')
@@ -98,8 +138,30 @@ elif cmd == 'get':
     target = flag_value('-f')
     obj = yaml.safe_load(Path(target).read_text())
     key = resource_key(obj, ns)
-    if key not in state['resources']:
-        rc = 1
+    ignore = '--ignore-not-found' in args
+    fail_target = os.environ.get('FAIL_GET_TARGET', '')
+    if fail_target and target_matches(fail_target, obj):
+        sys.stderr.write(f'error: simulated get failure for {target}\n')
+        rc = 2
+    elif '-o' in args and 'json' in args:
+        counts = state.setdefault('json_get_counts', {})
+        counts[key] = counts.get(key, 0) + 1
+        if key in state['resources']:
+            stored = state['resources'][key]
+            replace = os.environ.get('REPLACE_ON_GET_TARGET', '')
+            if replace and target_matches(replace, obj) and counts[key] >= 2:
+                # A different instance with the same name exists by cleanup time.
+                stored.setdefault('metadata', {})['uid'] = 'replacement-uid'
+                stored.get('metadata', {}).get('labels', {}).pop(OWNER_LABEL, None)
+            print(json.dumps(stored))
+        rc = 0
+    elif '-o' in args and 'name' in args:
+        if key in state['resources']:
+            print(f'{obj.get("kind", "unknown").lower()}/{obj.get("metadata", {}).get("name", "")}')
+        rc = 0 if ignore else (0 if key in state['resources'] else 1)
+    else:
+        if key not in state['resources'] and not ignore:
+            rc = 1
 elif cmd == 'patch':
     rc = 0
 elif cmd == 'delete':
@@ -171,6 +233,15 @@ class RunControlTestsCleanupTests(unittest.TestCase):
             kubectl = bin_dir / 'kubectl'
             kubectl.write_text('#!' + sys.executable + '\n' + MOCK_KUBECTL)
             kubectl.chmod(0o755)
+            # The runner invokes `python3` for change-yaml-field.py; point it at
+            # the interpreter running the tests so temporary PATH changes suffice.
+            py = bin_dir / 'python3'
+            py.write_text(
+                '#' + '!' + sys.executable + '\n'
+                'import os, sys\n'
+                'os.execv(sys.executable, [sys.executable] + sys.argv[1:])\n'
+            )
+            py.chmod(0o755)
 
             env = dict(
                 os.environ,
@@ -450,6 +521,61 @@ class RunControlTestsCleanupTests(unittest.TestCase):
             list(state['resources'].keys()),
             ['ValidatingAdmissionPolicy::kubescape-c-test-policy-control-test'],
         )
+        self.assertEqual(state['namespaces'], [])
+
+    def test_preflight_aborts_on_lookup_error_without_creating(self):
+        preexisting = {
+            'ValidatingAdmissionPolicy::kubescape-c-test-policy': {
+                'apiVersion': 'admissionregistration.k8s.io/v1',
+                'kind': 'ValidatingAdmissionPolicy',
+                'metadata': {'name': 'kubescape-c-test-policy'},
+            }
+        }
+        tests = [{'name': 'Dry run test', 'template': 'pod.yaml', 'expected': 'pass'}]
+        result, state = self.run_runner(
+            tests, resources=preexisting, FAIL_GET_TARGET='policy'
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('could not confirm test-owned policy is absent', result.stdout)
+        self.assertEqual(state['resources'], preexisting)
+        self.assertEqual([c for c in state['calls'] if c[0] == 'create' and '-f' in c], [])
+        self.assertEqual(state['namespaces'], [])
+
+    def test_lost_create_response_is_reconciled_and_cleaned_up(self):
+        tests = [{'name': 'Dry run test', 'template': 'pod.yaml', 'expected': 'pass'}]
+        result, state = self.run_runner(tests, LOST_CREATE_TARGET='params')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('lost response while creating test-owned parameters', result.stdout)
+        # The committed parameter is still removed by ownership-checked cleanup.
+        self.assertEqual(state['resources'], {})
+        self.assertEqual(state['namespaces'], [])
+
+    def test_foreign_object_created_after_preflight_is_not_deleted(self):
+        tests = [{'name': 'Dry run test', 'template': 'pod.yaml', 'expected': 'pass'}]
+        result, state = self.run_runner(tests, FOREIGN_CREATE_TARGET='params')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('identity belongs to another owner', result.stdout)
+        self.assertEqual(len(state['resources']), 1)
+        foreign = next(iter(state['resources'].values()))
+        self.assertEqual(
+            foreign['metadata']['labels']['cel-admission-library.kubescape.io/test-run'],
+            'someone-else',
+        )
+        self.assertEqual([c for c in state['calls'] if c[0] == 'delete' and '-f' in c], [])
+        self.assertEqual(state['namespaces'], [])
+
+    def test_replacement_after_our_create_is_not_deleted(self):
+        tests = [{'name': 'Dry run test', 'template': 'pod.yaml', 'expected': 'pass'}]
+        result, state = self.run_runner(tests, REPLACE_ON_GET_TARGET='policy')
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(
+            list(state['resources'].keys()),
+            ['ValidatingAdmissionPolicy::kubescape-c-test-policy-control-test'],
+        )
+        replacement = state['resources'][
+            'ValidatingAdmissionPolicy::kubescape-c-test-policy-control-test'
+        ]
+        self.assertEqual(replacement['metadata']['uid'], 'replacement-uid')
         self.assertEqual(state['namespaces'], [])
 
 
