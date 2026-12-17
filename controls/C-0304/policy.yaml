@@ -1,0 +1,44 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: kubescape-c-0304-agent-sandbox-image-provenance
+  labels:
+    controlId: C-0304
+  annotations:
+    controlUrl: https://kubescape.io/docs/controls/c-0304/
+spec:
+  failurePolicy: Fail
+  paramKind:
+    apiVersion: kubescape.io/v1
+    kind: ControlConfiguration
+  matchConstraints:
+    resourceRules:
+    - apiGroups: ["extensions.agents.x-k8s.io"]
+      apiVersions: ["v1beta1"]
+      operations: ["CREATE", "UPDATE"]
+      resources: ["sandboxtemplates"]
+  variables:
+  # Containers and init containers, as in the Rego rules.
+  - name: images
+    expression: >-
+      has(object.spec.podTemplate) && has(object.spec.podTemplate.spec) ?
+        ((has(object.spec.podTemplate.spec.containers) ? object.spec.podTemplate.spec.containers : []) +
+         (has(object.spec.podTemplate.spec.initContainers) ? object.spec.podTemplate.spec.initContainers : [])) : []
+  - name: floating
+    expression: >-
+      params != null && has(params.settings) && has(params.settings.floatingImageTags) ? params.settings.floatingImageTags : []
+  validations:
+  - expression: >-
+      params == null || !has(params.settings) || !has(params.settings.imageRepositoryAllowList) ||
+      size(params.settings.imageRepositoryAllowList) == 0 ||
+      variables.images.all(c, !has(c.image) || c.image == '' ||
+        [(c.image.contains('/') && (c.image.split('/')[0].contains('.') || c.image.split('/')[0].contains(':') || c.image.split('/')[0] == 'localhost' || c.image.split('/')[0] != c.image.split('/')[0].lowerAscii())) ? c.image : 'docker.io/' + c.image].exists(n,
+          params.settings.imageRepositoryAllowList.exists(r,
+            r.endsWith('/') ? n.startsWith(r) :
+              (n.startsWith(r + '/') || (r.contains('/') && (n.startsWith(r + ':') || n.startsWith(r + '@'))) || n == r))))
+    message: Every SandboxTemplate container and init container image must come from a registry in imageRepositoryAllowList.
+  - expression: >-
+      variables.images.all(c, !has(c.image) || c.image == '' || c.image.contains('@') ||
+        [c.image.substring(c.image.lastIndexOf('/') + 1).split(':')].exists(p,
+          size(p) == 2 && p[1] != '' && p[1] != 'latest' && !variables.floating.exists(t, t == p[1])))
+    message: Every SandboxTemplate container and init container image must be pinned to a digest or an explicit version tag. Untagged images, the latest tag and the tags in floatingImageTags are not allowed.

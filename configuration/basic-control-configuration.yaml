@@ -17,6 +17,9 @@ settings:
   # Add cpuLimitMax and cpuRequestMax to enforce a ceiling.
   cpuLimitMin: 0
   cpuRequestMin: 0
+  # Match regolibrary's default-config-inputs.json: an empty list means C-0304 only
+  # rejects untagged and :latest images. Add tags such as dev or nightly to reject them too.
+  floatingImageTags: []
   imageRepositoryAllowList:
   - gcr.io
   insecureCapabilities:
