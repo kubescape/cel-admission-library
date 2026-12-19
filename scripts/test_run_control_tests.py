@@ -100,6 +100,8 @@ if cmd == 'create':
                 else:
                     state['uid_counter'] = state.get('uid_counter', 0) + 1
                     stored.setdefault('metadata', {})['uid'] = 'uid-' + str(state['uid_counter'])
+                    state['rv_counter'] = state.get('rv_counter', 0) + 1
+                    stored.setdefault('metadata', {})['resourceVersion'] = str(state['rv_counter'])
                     state['resources'][key] = stored
                     lost = os.environ.get('LOST_CREATE_TARGET', '')
                     if lost and target_matches(lost, obj):
@@ -112,6 +114,28 @@ elif cmd == 'apply':
     if os.environ.get('FAIL_CRD_APPLY') and target.endswith('policy-configuration-definition.yaml'):
         sys.stderr.write('error: failed to apply CRD\n')
         rc = 1
+    elif dry_run:
+        deny_policy = os.environ.get('DENY_APPLY_POLICY', '')
+        warn_policy = os.environ.get('WARN_APPLY_POLICY', '')
+        if deny_policy and target and not target.endswith('policy-configuration-definition.yaml'):
+            obj = yaml.safe_load(Path(target).read_text())
+            kind = obj.get('kind', '')
+            if kind not in ('ValidatingAdmissionPolicy', 'ValidatingAdmissionPolicyBinding', 'ControlConfiguration'):
+                name = obj.get('metadata', {}).get('name', 'obj')
+                sys.stderr.write(
+                    f'The {kind.lower()}s "{name}" is invalid: : ValidatingAdmissionPolicy '
+                    f"'{deny_policy}' with binding '{deny_policy}-binding' denied request: test denial\n"
+                )
+                rc = 1
+        if warn_policy and target and rc == 0 and not target.endswith('policy-configuration-definition.yaml'):
+            obj = yaml.safe_load(Path(target).read_text())
+            kind = obj.get('kind', '')
+            if kind not in ('ValidatingAdmissionPolicy', 'ValidatingAdmissionPolicyBinding', 'ControlConfiguration'):
+                name = obj.get('metadata', {}).get('name', 'obj')
+                sys.stderr.write(
+                    f'Warning: Validation failed for ValidatingAdmissionPolicy '
+                    f"'{warn_policy}' with binding '{warn_policy}-binding': test warning\n"
+                )
     elif not dry_run:
         obj = yaml.safe_load(Path(target).read_text())
         if obj.get('kind') == 'CustomResourceDefinition':
@@ -151,8 +175,24 @@ elif cmd == 'get':
             replace = os.environ.get('REPLACE_ON_GET_TARGET', '')
             if replace and target_matches(replace, obj) and counts[key] >= 2:
                 # A different instance with the same name exists by cleanup time.
+                # UID replacement test: keep our ownership label so only the UID
+                # check can prevent deletion (label mismatch is covered separately).
                 stored.setdefault('metadata', {})['uid'] = 'replacement-uid'
-                stored.get('metadata', {}).get('labels', {}).pop(OWNER_LABEL, None)
+                state['rv_counter'] = state.get('rv_counter', 0) + 1
+                stored.setdefault('metadata', {})['resourceVersion'] = str(state['rv_counter'])
+            replace_after_read = os.environ.get('REPLACE_AFTER_VERIFY_TARGET', '')
+            if replace_after_read and target_matches(replace_after_read, obj) and counts[key] >= 2:
+                # Verification read sees our object; replacement happens before delete.
+                print(json.dumps(stored))
+                replaced = json.loads(json.dumps(stored))
+                replaced.setdefault('metadata', {})['uid'] = 'replacement-uid'
+                state['rv_counter'] = state.get('rv_counter', 0) + 1
+                replaced.setdefault('metadata', {})['resourceVersion'] = str(state['rv_counter'])
+                replaced.setdefault('metadata', {}).setdefault('labels', {})[OWNER_LABEL] = 'someone-else'
+                state['resources'][key] = replaced
+                rc = 0
+                state_file.write_text(json.dumps(state))
+                sys.exit(rc)
             print(json.dumps(stored))
         rc = 0
     elif '-o' in args and 'name' in args:
@@ -168,30 +208,108 @@ elif cmd == 'delete':
     target = flag_value('-f')
     ignore_not_found = '--ignore-not-found' in args
     fail_target = os.environ.get('FAIL_DELETE_TARGET', '')
-    obj = yaml.safe_load(Path(target).read_text()) if target else None
-    key = resource_key(obj, ns) if obj else ''
-    if fail_target == 'policy' and obj and obj.get('kind') == 'ValidatingAdmissionPolicy':
-        sys.stderr.write(f'error: simulated delete failure for {target}\n')
-        rc = 1
-    elif fail_target and target.endswith(fail_target):
-        sys.stderr.write(f'error: simulated delete failure for {target}\n')
-        rc = 1
-    elif target:
-        if key in state['resources']:
-            del state['resources'][key]
-        elif not ignore_not_found:
+    if '--raw' in args:
+        raw_path = flag_value('--raw')
+        # Raw delete: /apis/<group>/<ver>/(namespaces/<ns>/)?<resource>/<name>
+        # or /api/<ver>/...
+        parts = raw_path.strip('/').split('/')
+        name = parts[-1]
+        resource = parts[-2]
+        obj_ns = ''
+        if 'namespaces' in parts:
+            nsi = parts.index('namespaces')
+            obj_ns = parts[nsi + 1]
+        # resolve resource kind by scanning stored objects
+        key = None
+        obj = None
+        for k, v in state['resources'].items():
+            kind = v.get('kind', '')
+            kname = v.get('metadata', {}).get('name', '')
+            kns = v.get('metadata', {}).get('namespace', '')
+            # crude plural match: kind lower + s/es
+            plural = kind.lower() + ('es' if kind.lower().endswith('y') else 's')
+            if kind.lower().endswith('y'):
+                plural = kind.lower()[:-1] + 'ies'
+            # also handle common k8s plurals
+            alt = kind.lower() + 's'
+            if kname == name and kns == obj_ns and resource in (plural, alt, kind.lower()):
+                key, obj = k, v
+                break
+        if obj is None:
+            # try looser match by name/ns
+            for k, v in state['resources'].items():
+                kname = v.get('metadata', {}).get('name', '')
+                kns = v.get('metadata', {}).get('namespace', '')
+                if kname == name and kns == obj_ns:
+                    key, obj = k, v
+                    break
+        body = None
+        if '-f' in args:
+            body_path = flag_value('-f')
+            if body_path == '-':
+                body = json.loads(sys.stdin.read() or '{}')
+            else:
+                body = json.loads(Path(body_path).read_text())
+        if obj is None:
+            if not ignore_not_found:
+                sys.stderr.write(f'Error from server (NotFound): "{name}" not found\n')
+                rc = 1
+        else:
+            pre = (body or {}).get('preconditions', {})
+            uid = pre.get('uid')
+            rv = pre.get('resourceVersion')
+            meta = obj.get('metadata', {})
+            if uid and meta.get('uid') != uid:
+                sys.stderr.write(f'Error from server (Conflict): uid precondition failed for {name}\n')
+                rc = 1
+            elif rv and str(meta.get('resourceVersion')) != str(rv):
+                sys.stderr.write(f'Error from server (Conflict): resourceVersion precondition failed for {name}\n')
+                rc = 1
+            elif fail_target and (fail_target == 'policy' and obj.get('kind') == 'ValidatingAdmissionPolicy' or target_matches(fail_target, obj) or name.endswith(fail_target)):
+                sys.stderr.write(f'error: simulated delete failure for {name}\n')
+                rc = 1
+            else:
+                del state['resources'][key]
+    else:
+        obj = yaml.safe_load(Path(target).read_text()) if target else None
+        key = resource_key(obj, ns) if obj else ''
+        if fail_target == 'policy' and obj and obj.get('kind') == 'ValidatingAdmissionPolicy':
+            sys.stderr.write(f'error: simulated delete failure for {target}\n')
             rc = 1
-    elif 'namespaces' in args:
-        ns_name = args[args.index('namespaces') + 1]
-        if ns_name in state['namespaces']:
-            state['namespaces'].remove(ns_name)
-            state['resources'] = {
-                k: v for k, v in state['resources'].items()
-                if k.split(':', 2)[1] != ns_name
-            }
-        elif not ignore_not_found:
+        elif fail_target and target.endswith(fail_target):
+            sys.stderr.write(f'error: simulated delete failure for {target}\n')
             rc = 1
+        elif target:
+            if key in state['resources']:
+                del state['resources'][key]
+            elif not ignore_not_found:
+                rc = 1
+        elif 'namespaces' in args:
+            ns_name = args[args.index('namespaces') + 1]
+            if ns_name in state['namespaces']:
+                state['namespaces'].remove(ns_name)
+                state['resources'] = {
+                    k: v for k, v in state['resources'].items()
+                    if k.split(':', 2)[1] != ns_name
+                }
+            elif not ignore_not_found:
+                rc = 1
 elif cmd == 'wait':
+    rc = 0
+elif cmd == 'api-resources':
+    # Return enough columns for the runner's resolver.
+    group = ''
+    for a in args:
+        if a.startswith('--api-group='):
+            group = a[len('--api-group='):]
+    if group == 'admissionregistration.k8s.io':
+        print('validatingadmissionpolicies                  admissionregistration.k8s.io/v1   false   ValidatingAdmissionPolicy')
+        print('validatingadmissionpolicybindings           admissionregistration.k8s.io/v1   false   ValidatingAdmissionPolicyBinding')
+    elif group == 'kubescape.io':
+        print('controlconfigurations                        kubescape.io/v1                   false   ControlConfiguration')
+    else:
+        print('configmaps                                   v1                                true    ConfigMap')
+        print('pods                                         v1                                true    Pod')
     rc = 0
 else:
     rc = 99
@@ -443,6 +561,29 @@ class RunControlTestsCleanupTests(unittest.TestCase):
         self.assertIn('only one of connect, resize and job_from_cronjob', result.stdout)
         self.assertEqual(state['namespaces'], [])
 
+    def test_expected_deny_accepts_release_policy_denial_when_installed_policy_coexists(self):
+        # Release policy and test-owned policy can both match; API may report release policy first.
+        tests = [{'name': 'Dry run test', 'template': 'pod.yaml', 'expected': 'fail'}]
+        result, state = self.run_runner(
+            tests,
+            DENY_APPLY_POLICY='kubescape-c-test-policy',
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('denial reported by installed policy', result.stdout)
+        self.assertEqual(state['resources'], {})
+        self.assertEqual(state['namespaces'], [])
+
+    def test_expected_deny_still_fails_on_unrelated_error(self):
+        tests = [{'name': 'Dry run test', 'template': 'pod.yaml', 'expected': 'fail'}]
+        result, state = self.run_runner(
+            tests,
+            DENY_APPLY_POLICY='some-other-policy',
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('expected VAP denial from "kubescape-c-test-policy-control-test" but got different error', result.stdout)
+        self.assertEqual(state['resources'], {})
+        self.assertEqual(state['namespaces'], [])
+
     def test_installed_release_policy_is_preserved(self):
         preexisting = {
             'ValidatingAdmissionPolicy::kubescape-c-test-policy': {
@@ -515,7 +656,7 @@ class RunControlTestsCleanupTests(unittest.TestCase):
         ]
         result, state = self.run_runner(tests, FAIL_DELETE_TARGET='policy')
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn('Cleanup failed for kubectl delete --ignore-not-found -f', result.stdout)
+        self.assertIn('Cleanup failed for policy:', result.stdout)
         # Only the test-owned policy should remain; binding, param, and Pod were still deleted.
         self.assertEqual(
             list(state['resources'].keys()),
@@ -578,6 +719,35 @@ class RunControlTestsCleanupTests(unittest.TestCase):
         self.assertEqual(replacement['metadata']['uid'], 'replacement-uid')
         self.assertEqual(state['namespaces'], [])
 
+
+
+    def test_replacement_between_verification_and_delete_is_not_deleted(self):
+        # Verification GET sees our object, but it is replaced before DELETE.
+        # The DELETE must carry our UID precondition so Kubernetes refuses it.
+        tests = [
+            {
+                'name': 'Dry run test',
+                'template': 'pod.yaml',
+                'expected': 'pass',
+            }
+        ]
+        result, state = self.run_runner(
+            tests,
+            REPLACE_AFTER_VERIFY_TARGET='policy',
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('object changed before delete', result.stdout + result.stderr)
+
+        policy_name = 'kubescape-c-test-policy-control-test'
+        policy_key = f'ValidatingAdmissionPolicy::{policy_name}'
+        self.assertIn(policy_key, state['resources'])
+        resources = {k.split(':')[-1]: v for k, v in state['resources'].items()}
+        self.assertEqual(resources[policy_name]['metadata'].get('uid'), 'replacement-uid')
+        self.assertEqual(
+            resources[policy_name]['metadata'].get('labels', {}).get('cel-admission-library.kubescape.io/test-run'),
+            'someone-else',
+        )
+        self.assertEqual(state['namespaces'], [])
 
 if __name__ == '__main__':
     unittest.main()
