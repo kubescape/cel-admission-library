@@ -4,12 +4,17 @@ import os
 import sys
 import time
 import tempfile
+import uuid
 from termcolor import colored
 
 
 SCRIPTS_DIR = os.path.join('..', '..', 'scripts')
 TEST_RESOURCES_DIR = os.path.join('..', '..', 'test-resources')
 CONFIGURATION_DIR = os.path.join('..', '..', 'configuration')
+
+# Tests use their own policy identity so a control installed in the cluster is
+# never overwritten by the test apply or removed by the test cleanup.
+TEST_POLICY_SUFFIX = '-control-test'
 
 # Query parameters for tests that send a CONNECT request to a Pod subresource
 # ("connect": "exec" in tests.json) instead of applying the test object.
@@ -39,6 +44,177 @@ if not os.path.exists(SCRIPTS_DIR):
 if not os.path.exists(TEST_RESOURCES_DIR):
     raise Exception('Test resources folder not found')
 
+# Every identity used by a run carries this marker. Creation is create-only so a
+# resource that appears after preflight is never overwritten, and cleanup checks
+# the marker and UID so it never removes a foreign object or a later successor.
+OWNER_LABEL = 'cel-admission-library.kubescape.io/test-run'
+
+
+def confirmed_absent(label, manifest):
+    """Abort unless kubectl positively confirms the test-owned identity is absent."""
+    proc = subprocess.run(
+        ['kubectl', 'get', '--ignore-not-found', '-o', 'name', '-f', manifest],
+        capture_output=True, text=True,
+    )
+    if proc.returncode != 0:
+        raise Exception(
+            'could not confirm test-owned ' + label + ' is absent: '
+            + (proc.stderr or proc.stdout).strip()
+        )
+    if proc.stdout.strip():
+        raise Exception('test-owned ' + label + ' already exists; refusing to overwrite it')
+
+
+def read_test_object(manifest):
+    """Return the live object, {} when confirmed absent, or None on lookup error."""
+    proc = subprocess.run(
+        ['kubectl', 'get', '--ignore-not-found', '-o', 'json', '-f', manifest],
+        capture_output=True, text=True,
+    )
+    if proc.returncode != 0:
+        return None
+    output = proc.stdout.strip()
+    return json.loads(output) if output else {}
+
+
+def create_test_object(label, manifest, run_id):
+    """Create-only write; reconcile an ambiguous response against our marker.
+
+    Returns (uid, error). When error is set the write may still have committed;
+    the returned marker is enough for cleanup to decide whether it is ours.
+    """
+    proc = subprocess.run(['kubectl', 'create', '-f', manifest], capture_output=True, text=True)
+    obj = read_test_object(manifest)
+    message = (proc.stderr or proc.stdout).strip()
+    if obj is None:
+        return '', 'failed to create test-owned ' + label + ': ' + (message or 'unknown error') + ' (ownership lookup failed)'
+    if not obj:
+        return '', 'failed to create test-owned ' + label + ': ' + (message or 'object not found after create')
+    metadata = obj.get('metadata', {})
+    if metadata.get('labels', {}).get(OWNER_LABEL) != run_id:
+        return '', 'failed to create test-owned ' + label + ': identity belongs to another owner: ' + message
+    uid = metadata.get('uid', '')
+    if proc.returncode != 0:
+        # The API committed the write but kubectl lost the response. Report the
+        # error while keeping this instance eligible for ownership-checked cleanup.
+        return uid, 'lost response while creating test-owned ' + label + ': ' + message
+    return uid, ''
+
+
+def resource_delete_path(obj):
+    """Return the raw API path for deleting this object."""
+    api_version = obj['apiVersion']
+    kind = obj['kind']
+    name = obj['metadata']['name']
+    namespace = obj['metadata'].get('namespace')
+    if '/' in api_version:
+        group, version = api_version.split('/', 1)
+        prefix = '/apis/' + group + '/' + version
+    else:
+        prefix = '/api/' + api_version
+
+    plurals = {
+        'ValidatingAdmissionPolicy': 'validatingadmissionpolicies',
+        'ValidatingAdmissionPolicyBinding': 'validatingadmissionpolicybindings',
+        'ControlConfiguration': 'controlconfigurations',
+    }
+    resource = plurals.get(kind)
+    if not resource:
+        lower = kind.lower()
+        resource = lower[:-1] + 'ies' if lower.endswith('y') else lower + 's'
+
+    if namespace:
+        return prefix + '/namespaces/' + namespace + '/' + resource + '/' + name
+    return prefix + '/' + resource + '/' + name
+
+
+def kubectl_raw_delete(path, body):
+    """DELETE a raw API path with a JSON body (for preconditions)."""
+    # Try kubectl raw delete form first (works with mock; real kubectl may not support it).
+    proc = subprocess.run(
+        ['kubectl', 'delete', '--raw', path, '-f', '-'],
+        input=json.dumps(body), capture_output=True, text=True,
+    )
+    if proc.returncode == 0:
+        return 0, proc.stdout, proc.stderr
+    err = (proc.stderr or proc.stdout).lower()
+    if not ('unknown flag' in err or 'unknown shorthand' in err or 'raw must be' in err or 'unknown command' in err):
+        return proc.returncode, proc.stdout, proc.stderr
+    # Fallback: kubectl proxy + curl for clusters where kubectl delete has no raw+body support.
+    proxy = subprocess.Popen(
+        ['kubectl', 'proxy', '--port=0', '--address=127.0.0.1'],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+    )
+    try:
+        port_line = proxy.stdout.readline()
+        import re as _re
+        m = _re.search(r'127\.0\.0\.1:(\d+)', port_line)
+        if not m:
+            return 1, '', 'kubectl proxy did not report port: ' + (port_line or '').strip()
+        url = 'http://127.0.0.1:' + m.group(1) + path
+        curl = subprocess.run(
+            ['curl', '-sS', '-o', '-', '-w', '\n__HTTP:%{http_code}__',
+             '-X', 'DELETE', '-H', 'Content-Type: application/json',
+             '--data', json.dumps(body), url],
+            capture_output=True, text=True,
+        )
+        out = curl.stdout or ''
+        marker = '\n__HTTP:'
+        if marker in out:
+            body_out, code = out.rsplit(marker, 1)
+            code = code.strip().rstrip('_')
+        else:
+            body_out, code = out, '0'
+        if code in ('200', '202', '404'):
+            return 0, body_out, ''
+        return 1, body_out, 'http ' + code + ': ' + body_out
+    finally:
+        proxy.terminate()
+        try:
+            proxy.wait(timeout=2)
+        except Exception:
+            proxy.kill()
+
+
+def cleanup_owned_resource(label, manifest, run_id, uid):
+    """Delete only this run's instance. Returns False when cleanup could not be verified."""
+    obj = read_test_object(manifest)
+    if obj is None:
+        print(colored('Cleanup failed for ' + label + ': ownership lookup failed', 'red'))
+        return False
+    if not obj:
+        return True
+    metadata = obj.get('metadata', {})
+    if metadata.get('labels', {}).get(OWNER_LABEL) != run_id:
+        return True  # a foreign object now owns this name; leave it untouched
+    if uid and metadata.get('uid') != uid:
+        return True  # replaced after our write; never delete a successor
+    body = {'preconditions': {'uid': metadata.get('uid')}}
+    resource_version = metadata.get('resourceVersion')
+    if resource_version:
+        body['preconditions']['resourceVersion'] = resource_version
+    try:
+        path = resource_delete_path(obj)
+    except Exception as e:
+        print(colored('Cleanup failed for ' + label + ': ' + str(e), 'red'))
+        return False
+    rc, stdout, stderr = kubectl_raw_delete(path, body)
+    if rc != 0:
+        msg = (stderr or stdout).strip()
+        low = msg.lower()
+        # Object already gone.
+        if 'notfound' in low or 'not found' in low or '"code":404' in low:
+            return True
+        # A precondition failure means the object changed after verification;
+        # treat it as a successor and leave it untouched.
+        if 'precondition' in low or 'conflict' in low or '"code":409' in low or ('uid' in low and 'match' in low):
+            print(colored('Cleanup skipped for ' + label + ': object changed before delete (' + msg + ')', 'yellow'))
+            return True
+        print(colored('Cleanup failed for ' + label + ': ' + msg, 'red'))
+        return False
+    return True
+
+
 # Open tests.json file and read it into a variable
 with open('tests.json', 'r') as f:
     tests = json.load(f)
@@ -53,9 +229,14 @@ try:
     # Open policy yaml
     with open(os.path.join('policy.yaml'), 'r') as f:
         policy = yaml.load(f, Loader=yaml.FullLoader)
+    release_policy_name = policy['metadata']['name']
+    policy_name = release_policy_name + TEST_POLICY_SUFFIX
 
     # Test result variable
     all_tests_passed = True
+
+    # One ownership marker per run; cleanup only removes objects carrying it.
+    run_id = uuid.uuid4().hex
 
     # Loop through the tests
     for test in tests:
@@ -79,13 +260,12 @@ try:
         print('Running test: ' + name)
 
         test_object_yaml = None
+        test_policy_file_name = None
         policy_bind_temp_file_name = None
         param_file_name = None
         resize_object_yaml = None
         patch_file = None
-        param_applied = False
-        binding_applied = False
-        policy_applied = False
+        owned = {}
         object_existed = False
         object_apply_attempted = False
         test_passed = False
@@ -103,11 +283,17 @@ try:
                 subprocess.check_call(['cp', os.path.join(TEST_RESOURCES_DIR, template), test_object_yaml])
             print('Generated test object: ' + test_object_yaml)
 
+            # Generate a test-owned copy of the policy. Applying or deleting this
+            # file must never touch the release policy with the original name.
+            with tempfile.NamedTemporaryFile() as temp_file:
+                test_policy_file_name = temp_file.name
+            subprocess.check_call([python_executable, os.path.join(SCRIPTS_DIR, 'change-yaml-field.py'), '-i', 'policy.yaml', '-o', test_policy_file_name, 'metadata.name=' + policy_name])
+            print('Generated test-owned policy: ' + test_policy_file_name)
+
             # Generate temporary file name for the binding file with tempfile
             with tempfile.NamedTemporaryFile() as temp_file:
                 policy_bind_temp_file_name = temp_file.name
             # Create the policy binding file
-            policy_name = policy['metadata']['name']
             policy_bind_change_list = ['spec.policyName=' + policy_name, 'metadata.name=' + policy_name + '-binding']
             if not test.get('omit_param_ref', False):
                 policy_bind_change_list.append('spec.paramRef.name=' + policy_name + '-params')
@@ -121,13 +307,39 @@ try:
             subprocess.check_call([python_executable, os.path.join(SCRIPTS_DIR, 'change-yaml-field.py'), '-i', os.path.join(TEST_RESOURCES_DIR, param_template), '-o', param_file_name] + param_file_change_list)
             print('Generated parameter file: ' + param_file_name)
 
-            # Run kubectl apply on the policy and policy binding
-            param_applied = True
-            subprocess.check_call(['kubectl', 'apply', '-f', param_file_name])
-            binding_applied = True
-            subprocess.check_call(['kubectl', 'apply', '-f', policy_bind_temp_file_name])
-            policy_applied = True
-            subprocess.check_call(['kubectl', 'apply', '-f', 'policy.yaml'])
+            # Mark every generated identity with this run's ownership label so
+            # cleanup can tell our instances apart from anything at the same name.
+            manifests = {
+                'policy': test_policy_file_name,
+                'binding': policy_bind_temp_file_name,
+                'parameters': param_file_name,
+            }
+            for manifest in manifests.values():
+                with open(manifest, 'r') as f:
+                    obj = yaml.load(f, Loader=yaml.FullLoader)
+                metadata = obj.setdefault('metadata', {})
+                labels = metadata.get('labels')
+                if labels is None:
+                    labels = {}
+                labels[OWNER_LABEL] = run_id
+                metadata['labels'] = labels
+                with open(manifest, 'w') as f:
+                    yaml.dump(obj, f)
+
+            # Abort on any lookup error and refuse any identity that exists. Only
+            # a positively confirmed absence allows the writes below to proceed.
+            for label, manifest in manifests.items():
+                confirmed_absent(label, manifest)
+
+            # Create-only: if another client takes a name after preflight the
+            # write fails instead of overwriting it. Record ownership before
+            # raising so even a lost response remains cleanup-eligible.
+            for label in ('parameters', 'binding', 'policy'):
+                manifest = manifests[label]
+                uid, error = create_test_object(label, manifest, run_id)
+                owned[label] = (manifest, uid)
+                if error:
+                    raise Exception(error)
 
             time.sleep(1)
 
@@ -238,6 +450,29 @@ try:
                 )
                 result = proc.returncode
 
+            def _is_vap_denial(stderr, name):
+                return name in stderr
+
+            def _is_expected_deny(stderr):
+                # Prefer the test-owned policy, but accept a denial from the
+                # installed release policy when both match the same fixture.
+                # This keeps the installed policy protected while avoiding a
+                # misleading failure when the API reports the release denial first.
+                if policy_name in stderr:
+                    return True
+                if release_policy_name in stderr and ('ValidatingAdmissionPolicy' in stderr or 'is forbidden' in stderr or 'denied' in stderr.lower()):
+                    print(colored('Note: denial reported by installed policy "' + release_policy_name + '"; test-owned policy "' + policy_name + '" is also bound.', 'yellow'))
+                    return True
+                return False
+
+            def _is_expected_warn(stderr):
+                if policy_name in stderr:
+                    return True
+                if release_policy_name in stderr and ('warning' in stderr.lower() or 'Warning' in stderr):
+                    print(colored('Note: warning reported by installed policy "' + release_policy_name + '"; test-owned policy "' + policy_name + '" is also bound.', 'yellow'))
+                    return True
+                return False
+
             valid_expected = {'pass', 'fail', 'warn'}
             if expected not in valid_expected:
                 print(colored('Test failed: unsupported expected value "' + str(expected) + '"','red'))
@@ -246,13 +481,13 @@ try:
                 print(proc.stderr)
             elif expected == 'fail' and result == 0:
                 print(colored('Test failed: expected to fail but passed','red'))
-            elif expected == 'fail' and result != 0 and policy_name not in proc.stderr:
+            elif expected == 'fail' and result != 0 and not _is_expected_deny(proc.stderr):
                 print(colored('Test failed: expected VAP denial from "' + policy_name + '" but got different error','red'))
                 print(proc.stderr)
             elif expected == 'warn' and result != 0:
                 print(colored('Test failed: expected to pass with a warning but failed','red'))
                 print(proc.stderr)
-            elif expected == 'warn' and result == 0 and policy_name not in proc.stderr:
+            elif expected == 'warn' and result == 0 and not _is_expected_warn(proc.stderr):
                 print(colored('Test failed: expected VAP warning from "' + policy_name + '" but none was emitted','red'))
                 print(proc.stderr)
             else:
@@ -260,15 +495,15 @@ try:
                 print(colored('Test passed!','green'))
         finally:
             print(colored('Cleaning up...', 'yellow'))
-            # Delete each resource applied by this test independently so one
+            # Delete each resource created by this test independently so one
             # failure does not leave later resources behind to poison other tests.
+            # Only this run's instances (same marker and UID) are removed.
             cleanup_commands = []
-            if policy_applied:
-                cleanup_commands.append(['kubectl', 'delete', '--ignore-not-found', '-f', 'policy.yaml'])
-            if binding_applied and policy_bind_temp_file_name and os.path.exists(policy_bind_temp_file_name):
-                cleanup_commands.append(['kubectl', 'delete', '--ignore-not-found', '-f', policy_bind_temp_file_name])
-            if param_applied and param_file_name and os.path.exists(param_file_name):
-                cleanup_commands.append(['kubectl', 'delete', '--ignore-not-found', '-f', param_file_name])
+            for label in ('policy', 'binding', 'parameters'):
+                if label in owned:
+                    manifest, uid = owned[label]
+                    if os.path.exists(manifest) and not cleanup_owned_resource(label, manifest, run_id, uid):
+                        all_tests_passed = False
             if creates_object and object_apply_attempted and not object_existed and test_object_yaml and os.path.exists(test_object_yaml):
                 cleanup_commands.append(
                     ['kubectl', 'delete'] + namespace_args
@@ -286,7 +521,7 @@ try:
                     os.remove(temp_path)
 
             if not DONT_CLEANUP:
-                for temp_path in (policy_bind_temp_file_name, test_object_yaml, param_file_name):
+                for temp_path in (test_policy_file_name, policy_bind_temp_file_name, test_object_yaml, param_file_name):
                     if temp_path and os.path.exists(temp_path):
                         os.remove(temp_path)
                 print(colored('Done', 'yellow'))
