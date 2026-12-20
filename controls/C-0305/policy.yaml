@@ -1,0 +1,24 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: "kubescape-c-0305-deny-deployments-without-rolling-update-strategy"
+  labels:
+    controlId: "C-0305"
+  annotations:
+    controlUrl: "https://kubescape.io/docs/controls/c-0305/"
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+    - apiGroups:   ["apps"]
+      apiVersions: ["v1"]
+      operations:  ["CREATE", "UPDATE"]
+      resources:   ["deployments"]
+  validations:
+    # A Deployment that sets no strategy type passes, as in the Rego rule: the
+    # API server defaults it to RollingUpdate. dyn() allows the null check that
+    # an offline scan needs for an explicit "strategy:" with no value.
+    - expression: >-
+        !has(object.spec.strategy) || dyn(object.spec.strategy) == null ||
+        !has(object.spec.strategy.type) || object.spec.strategy.type == 'RollingUpdate'
+      message: "Deployment does not use a rolling update strategy; set spec.strategy.type to RollingUpdate (see more at https://kubescape.io/docs/controls/c-0305/)"
