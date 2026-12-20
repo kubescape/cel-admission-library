@@ -67,7 +67,16 @@ if cmd == 'create':
         else:
             state['namespaces'].append(ns_name)
     elif '--raw' in args:
-        rc = 0
+        deny_policy = os.environ.get('DENY_CONNECT_POLICY', '')
+        if deny_policy:
+            raw_path = flag_value('--raw')
+            sys.stderr.write(
+                f'Error from server: admission webhook denied the request: ValidatingAdmissionPolicy '
+                f"'{deny_policy}' with binding '{deny_policy}-binding' denied request: test denial\n"
+            )
+            rc = 1
+        else:
+            rc = 0
     elif len(args) >= 2 and args[1] == 'job':
         source = next((a for a in args if a.startswith('--from=cronjob/')), '')
         cronjob_name = source[len('--from=cronjob/'):]
@@ -250,6 +259,14 @@ elif cmd == 'delete':
                 body = json.loads(sys.stdin.read() or '{}')
             else:
                 body = json.loads(Path(body_path).read_text())
+        bump_rv = os.environ.get('BUMP_RV_ON_DELETE_TARGET', '')
+        if bump_rv and obj is not None and target_matches(bump_rv, obj):
+            # Simulate same-object metadata change after verification read.
+            state['bump_count'] = state.get('bump_count', 0) + 1
+            if state['bump_count'] == 1:
+                state['rv_counter'] = state.get('rv_counter', 0) + 1
+                obj.setdefault('metadata', {})['resourceVersion'] = str(state['rv_counter'])
+                state['resources'][key] = obj
         if obj is None:
             if not ignore_not_found:
                 sys.stderr.write(f'Error from server (NotFound): "{name}" not found\n')
@@ -541,7 +558,7 @@ class RunControlTestsCleanupTests(unittest.TestCase):
 
         result, _ = self.run_runner([self.job_from_cronjob_test('pass')], DENY_JOB='1')
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn('expected to pass but failed', result.stdout)
+        self.assertIn('denied by', result.stdout)
 
     def test_job_from_cronjob_needs_a_cronjob_template(self):
         test = self.job_from_cronjob_test('pass')
@@ -561,15 +578,144 @@ class RunControlTestsCleanupTests(unittest.TestCase):
         self.assertIn('only one of connect, resize and job_from_cronjob', result.stdout)
         self.assertEqual(state['namespaces'], [])
 
-    def test_expected_deny_accepts_release_policy_denial_when_installed_policy_coexists(self):
-        # Release policy and test-owned policy can both match; API may report release policy first.
+    def test_expected_deny_release_policy_denial_is_inconclusive(self):
+        # Release policy and test-owned policy can both match; a release-only
+        # denial does not prove the candidate would deny.
         tests = [{'name': 'Dry run test', 'template': 'pod.yaml', 'expected': 'fail'}]
         result, state = self.run_runner(
             tests,
             DENY_APPLY_POLICY='kubescape-c-test-policy',
         )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('candidate not verified', result.stdout)
+        self.assertIn('denied by installed policy', result.stdout)
+        self.assertEqual(state['resources'], {})
+        self.assertEqual(state['namespaces'], [])
+
+    def test_expected_pass_release_policy_denial_is_inconclusive(self):
+        tests = [{'name': 'Dry run test', 'template': 'pod.yaml', 'expected': 'pass'}]
+        result, state = self.run_runner(
+            tests,
+            DENY_APPLY_POLICY='kubescape-c-test-policy',
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('candidate not verified', result.stdout)
+        self.assertEqual(state['resources'], {})
+        self.assertEqual(state['namespaces'], [])
+
+    def test_prefix_collision_policy_name_does_not_match_release(self):
+        tests = [{'name': 'Dry run test', 'template': 'pod.yaml', 'expected': 'fail'}]
+        result, state = self.run_runner(
+            tests,
+            DENY_APPLY_POLICY='kubescape-c-test-policy-other',
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('denial from another policy', result.stdout)
+        self.assertNotIn('candidate not verified', result.stdout)
+        self.assertEqual(state['resources'], {})
+        self.assertEqual(state['namespaces'], [])
+
+    def test_prefix_collision_policy_name_does_not_match_candidate(self):
+        tests = [{'name': 'Dry run test', 'template': 'pod.yaml', 'expected': 'fail'}]
+        result, state = self.run_runner(
+            tests,
+            DENY_APPLY_POLICY='kubescape-c-test-policy-control-test-other',
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('denial from another policy', result.stdout)
+        self.assertEqual(state['resources'], {})
+        self.assertEqual(state['namespaces'], [])
+
+    def test_release_policy_warning_is_inconclusive(self):
+        tests = [{'name': 'Dry run test', 'template': 'pod.yaml', 'expected': 'warn'}]
+        result, state = self.run_runner(
+            tests,
+            WARN_APPLY_POLICY='kubescape-c-test-policy',
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('candidate not verified', result.stdout)
+        self.assertEqual(state['resources'], {})
+        self.assertEqual(state['namespaces'], [])
+
+    def test_prefix_collision_warning_does_not_match(self):
+        tests = [{'name': 'Dry run test', 'template': 'pod.yaml', 'expected': 'warn'}]
+        result, state = self.run_runner(
+            tests,
+            WARN_APPLY_POLICY='kubescape-c-test-policy-other',
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('warning from', result.stdout)
+        self.assertNotIn('candidate not verified', result.stdout)
+        self.assertEqual(state['resources'], {})
+        self.assertEqual(state['namespaces'], [])
+
+    def test_connect_release_policy_denial_is_inconclusive_for_fail_expectation(self):
+        tests = [{
+            'name': 'Exec denied by release policy only',
+            'template': 'pod.yaml',
+            'expected': 'fail',
+            'field_change_list': [
+                "spec.containers[0].image=nginx",
+                "spec.containers[0].name=test"
+            ],
+            'connect': 'exec',
+        }]
+        result, state = self.run_runner(
+            tests,
+            DENY_CONNECT_POLICY='kubescape-c-test-policy',
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('candidate not verified', result.stdout)
+        self.assertEqual(state['resources'], {})
+        self.assertEqual(state['namespaces'], [])
+
+    def test_connect_release_policy_denial_is_inconclusive_for_pass_expectation(self):
+        tests = [{
+            'name': 'Exec denied by release policy only',
+            'template': 'pod.yaml',
+            'expected': 'pass',
+            'field_change_list': [
+                "spec.containers[0].image=nginx",
+                "spec.containers[0].name=test"
+            ],
+            'connect': 'exec',
+        }]
+        result, state = self.run_runner(
+            tests,
+            DENY_CONNECT_POLICY='kubescape-c-test-policy',
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('candidate not verified', result.stdout)
+        self.assertEqual(state['resources'], {})
+        self.assertEqual(state['namespaces'], [])
+
+    def test_connect_candidate_denial_still_passes_fail_expectation(self):
+        tests = [{
+            'name': 'Exec denied by candidate',
+            'template': 'pod.yaml',
+            'expected': 'fail',
+            'field_change_list': [
+                "spec.containers[0].image=nginx",
+                "spec.containers[0].name=test"
+            ],
+            'connect': 'exec',
+        }]
+        result, state = self.run_runner(
+            tests,
+            DENY_CONNECT_POLICY='kubescape-c-test-policy-control-test',
+        )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn('denial reported by installed policy', result.stdout)
+        self.assertEqual(state['resources'], {})
+        self.assertEqual(state['namespaces'], [])
+
+    def test_same_owned_object_rv_conflict_is_retried_and_cleaned(self):
+        # Same UID, changed resourceVersion: cleanup should re-read and retry.
+        tests = [{'name': 'Dry run test', 'template': 'pod.yaml', 'expected': 'pass'}]
+        result, state = self.run_runner(
+            tests,
+            BUMP_RV_ON_DELETE_TARGET='policy',
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(state['resources'], {})
         self.assertEqual(state['namespaces'], [])
 
@@ -580,7 +726,8 @@ class RunControlTestsCleanupTests(unittest.TestCase):
             DENY_APPLY_POLICY='some-other-policy',
         )
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn('expected VAP denial from "kubescape-c-test-policy-control-test" but got different error', result.stdout)
+        self.assertIn('denial from', result.stdout)
+        self.assertIn('some-other-policy', result.stdout)
         self.assertEqual(state['resources'], {})
         self.assertEqual(state['namespaces'], [])
 

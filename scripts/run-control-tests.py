@@ -1,4 +1,5 @@
 import json, yaml
+import re
 import subprocess
 import os
 import sys
@@ -176,6 +177,14 @@ def kubectl_raw_delete(path, body):
             proxy.kill()
 
 
+def _is_ours(metadata, run_id, uid):
+    if metadata.get('labels', {}).get(OWNER_LABEL) != run_id:
+        return False, 'foreign owner'
+    if uid and metadata.get('uid') != uid:
+        return False, 'different uid'
+    return True, ''
+
+
 def cleanup_owned_resource(label, manifest, run_id, uid):
     """Delete only this run's instance. Returns False when cleanup could not be verified."""
     obj = read_test_object(manifest)
@@ -185,36 +194,109 @@ def cleanup_owned_resource(label, manifest, run_id, uid):
     if not obj:
         return True
     metadata = obj.get('metadata', {})
-    if metadata.get('labels', {}).get(OWNER_LABEL) != run_id:
-        return True  # a foreign object now owns this name; leave it untouched
-    if uid and metadata.get('uid') != uid:
-        return True  # replaced after our write; never delete a successor
-    body = {'preconditions': {'uid': metadata.get('uid')}}
-    resource_version = metadata.get('resourceVersion')
-    if resource_version:
-        body['preconditions']['resourceVersion'] = resource_version
-    try:
-        path = resource_delete_path(obj)
-    except Exception as e:
-        print(colored('Cleanup failed for ' + label + ': ' + str(e), 'red'))
-        return False
-    rc, stdout, stderr = kubectl_raw_delete(path, body)
-    if rc != 0:
+    ours, reason = _is_ours(metadata, run_id, uid)
+    if not ours:
+        return True  # foreign object or successor; leave it untouched
+
+    for attempt in range(3):
+        body = {'preconditions': {'uid': metadata.get('uid')}}
+        resource_version = metadata.get('resourceVersion')
+        if resource_version:
+            body['preconditions']['resourceVersion'] = resource_version
+        try:
+            path = resource_delete_path(obj)
+        except Exception as e:
+            print(colored('Cleanup failed for ' + label + ': ' + str(e), 'red'))
+            return False
+        rc, stdout, stderr = kubectl_raw_delete(path, body)
+        if rc == 0:
+            return True
         msg = (stderr or stdout).strip()
         low = msg.lower()
         # Object already gone.
         if 'notfound' in low or 'not found' in low or '"code":404' in low:
             return True
-        # A precondition failure means the object changed after verification;
-        # treat it as a successor and leave it untouched.
+        # A precondition conflict can mean a successor replaced it, or the same
+        # owned object changed (e.g. annotation update). Re-read before deciding.
         if 'precondition' in low or 'conflict' in low or '"code":409' in low or ('uid' in low and 'match' in low):
-            print(colored('Cleanup skipped for ' + label + ': object changed before delete (' + msg + ')', 'yellow'))
-            return True
+            obj = read_test_object(manifest)
+            if obj is None:
+                print(colored('Cleanup failed for ' + label + ': ownership lookup failed after delete conflict', 'red'))
+                return False
+            if not obj:
+                return True
+            metadata = obj.get('metadata', {})
+            ours, reason = _is_ours(metadata, run_id, uid)
+            if not ours:
+                print(colored('Cleanup skipped for ' + label + ': object changed before delete (' + reason + ')', 'yellow'))
+                return True
+            # Same owned UID, newer resourceVersion: retry with refreshed preconditions.
+            continue
         print(colored('Cleanup failed for ' + label + ': ' + msg, 'red'))
         return False
-    return True
+
+    print(colored('Cleanup failed for ' + label + ': delete precondition conflict persisted for owned object', 'red'))
+    return False
 
 
+
+
+def is_vap_denial(stderr):
+    low = stderr.lower()
+    return ('denied request' in low) or ('is forbidden' in low and 'validatingadmissionpolicy' in low)
+
+
+def vap_denial_name(stderr):
+    # Typical kubectl error: ValidatingAdmissionPolicy '<name>' ... denied request
+    m = re.search(r"ValidatingAdmissionPolicy '([^']+)'.*denied request", stderr, re.DOTALL)
+    if m:
+        return m.group(1)
+    if not is_vap_denial(stderr):
+        return None
+    # Fallback to an explicit policy-name token only for actual denial messages.
+    m = re.search(r"\b(kubescape-c-[0-9a-z-]+)\b", stderr)
+    return m.group(1) if m else None
+
+
+def vap_denied_by(stderr, name):
+    return vap_denial_name(stderr) == name
+
+
+def vap_warning_name(stderr):
+    m = re.search(r"Validation failed for ValidatingAdmissionPolicy '([^']+)'", stderr)
+    if m:
+        return m.group(1)
+    if 'warning' not in stderr.lower():
+        return None
+    m = re.search(r"\b(kubescape-c-[0-9a-z-]+)\b", stderr)
+    return m.group(1) if m else None
+
+
+def classify_result(proc, policy_name, release_policy_name):
+    stderr = proc.stderr or ''
+    denied_by = vap_denial_name(stderr)
+    if denied_by == policy_name:
+        return 'denied_candidate'
+    if denied_by == release_policy_name:
+        return 'denied_release'
+    if denied_by:
+        return 'denied_other'
+    if proc.returncode == 0:
+        return 0
+    return 'error'
+
+
+def classify_connect_result(proc, policy_name, release_policy_name):
+    stderr = proc.stderr or ''
+    denied_by = vap_denial_name(stderr)
+    if denied_by == policy_name:
+        return 'denied_candidate'
+    if denied_by == release_policy_name:
+        return 'denied_release'
+    if denied_by:
+        return 'denied_other'
+    # Post-admission connect/runtime failure is not an admission denial.
+    return 0
 # Open tests.json file and read it into a variable
 with open('tests.json', 'r') as f:
     tests = json.load(f)
@@ -375,7 +457,10 @@ try:
                     ['kubectl', 'create', '--raw', path, '-f', os.devnull, '--request-timeout=30s'],
                     capture_output=True, text=True
                 )
-                result = 1 if policy_name in proc.stderr else 0
+                # Classify admission outcome. A post-admission connection/runtime
+                # error is not a policy denial and must keep the old "not denied"
+                # meaning for CONNECT tests.
+                result = classify_connect_result(proc, policy_name, release_policy_name)
             elif resize:
                 # In-place resize goes through the pods/resize subresource: the Pod
                 # has to exist first, and only its container resources may change.
@@ -415,7 +500,7 @@ try:
                     ['kubectl', 'patch', 'pod', pod_name] + namespace_args + ['--subresource', 'resize', '--type', 'strategic', '--patch-file', patch_file, '--request-timeout=30s'],
                     capture_output=True, text=True
                 )
-                result = proc.returncode
+                result = classify_result(proc, policy_name, release_policy_name)
             elif job_from_cronjob:
                 # The CronJob controller builds each Job from spec.jobTemplate, taking
                 # the Job's labels from spec.jobTemplate.metadata.labels, and
@@ -441,58 +526,78 @@ try:
                     ['kubectl', 'create', 'job', cronjob_name + '-manual', '--from=cronjob/' + cronjob_name, '--dry-run=server'] + namespace_args,
                     capture_output=True, text=True
                 )
-                result = proc.returncode
+                result = classify_result(proc, policy_name, release_policy_name)
             else:
                 # Run kubectl apply on the test object and capture output
                 proc = subprocess.run(
                     ['kubectl', '--dry-run=server', 'apply', '-f', test_object_yaml],
                     capture_output=True, text=True
                 )
-                result = proc.returncode
-
-            def _is_vap_denial(stderr, name):
-                return name in stderr
-
-            def _is_expected_deny(stderr):
-                # Prefer the test-owned policy, but accept a denial from the
-                # installed release policy when both match the same fixture.
-                # This keeps the installed policy protected while avoiding a
-                # misleading failure when the API reports the release denial first.
-                if policy_name in stderr:
-                    return True
-                if release_policy_name in stderr and ('ValidatingAdmissionPolicy' in stderr or 'is forbidden' in stderr or 'denied' in stderr.lower()):
-                    print(colored('Note: denial reported by installed policy "' + release_policy_name + '"; test-owned policy "' + policy_name + '" is also bound.', 'yellow'))
-                    return True
-                return False
-
-            def _is_expected_warn(stderr):
-                if policy_name in stderr:
-                    return True
-                if release_policy_name in stderr and ('warning' in stderr.lower() or 'Warning' in stderr):
-                    print(colored('Note: warning reported by installed policy "' + release_policy_name + '"; test-owned policy "' + policy_name + '" is also bound.', 'yellow'))
-                    return True
-                return False
+                result = classify_result(proc, policy_name, release_policy_name)
 
             valid_expected = {'pass', 'fail', 'warn'}
             if expected not in valid_expected:
                 print(colored('Test failed: unsupported expected value "' + str(expected) + '"','red'))
-            elif expected == 'pass' and result != 0:
-                print(colored('Test failed: expected to pass but failed','red'))
-                print(proc.stderr)
-            elif expected == 'fail' and result == 0:
-                print(colored('Test failed: expected to fail but passed','red'))
-            elif expected == 'fail' and result != 0 and not _is_expected_deny(proc.stderr):
-                print(colored('Test failed: expected VAP denial from "' + policy_name + '" but got different error','red'))
-                print(proc.stderr)
-            elif expected == 'warn' and result != 0:
-                print(colored('Test failed: expected to pass with a warning but failed','red'))
-                print(proc.stderr)
-            elif expected == 'warn' and result == 0 and not _is_expected_warn(proc.stderr):
-                print(colored('Test failed: expected VAP warning from "' + policy_name + '" but none was emitted','red'))
-                print(proc.stderr)
-            else:
-                test_passed = True
-                print(colored('Test passed!','green'))
+            elif expected == 'pass':
+                if result == 0:
+                    test_passed = True
+                    print(colored('Test passed!','green'))
+                elif result == 'denied_candidate':
+                    print(colored('Test failed: expected to pass but denied by "' + policy_name + '"','red'))
+                    print(proc.stderr)
+                elif result == 'denied_release':
+                    print(colored('Test failed: candidate not verified (denied by installed policy "' + release_policy_name + '"); cannot prove "' + policy_name + '" would pass','red'))
+                    print(proc.stderr)
+                elif result == 'denied_other':
+                    print(colored('Test failed: denied by an unrelated admission policy','red'))
+                    print(proc.stderr)
+                else:
+                    print(colored('Test failed: expected to pass but failed','red'))
+                    print(proc.stderr)
+            elif expected == 'fail':
+                if result == 0:
+                    print(colored('Test failed: expected to fail but passed','red'))
+                elif result == 'denied_candidate':
+                    test_passed = True
+                    print(colored('Test passed!','green'))
+                elif result == 'denied_release':
+                    print(colored('Test failed: candidate not verified (denied by installed policy "' + release_policy_name + '"); cannot prove "' + policy_name + '" would deny','red'))
+                    print(proc.stderr)
+                elif result == 'denied_other':
+                    print(colored('Test failed: expected VAP denial from "' + policy_name + '" but got denial from another policy','red'))
+                    print(proc.stderr)
+                else:
+                    denied_by = vap_denial_name(proc.stderr)
+                    if denied_by == policy_name:
+                        test_passed = True
+                        print(colored('Test passed!','green'))
+                    elif denied_by == release_policy_name:
+                        print(colored('Test failed: candidate not verified (denied by installed policy "' + release_policy_name + '"); cannot prove "' + policy_name + '" would deny','red'))
+                        print(proc.stderr)
+                    elif denied_by:
+                        print(colored('Test failed: expected VAP denial from "' + policy_name + '" but got denial from "' + denied_by + '"','red'))
+                        print(proc.stderr)
+                    else:
+                        print(colored('Test failed: expected VAP denial from "' + policy_name + '" but got different error','red'))
+                        print(proc.stderr)
+            elif expected == 'warn':
+                if result != 0:
+                    print(colored('Test failed: expected to pass with a warning but failed','red'))
+                    print(proc.stderr)
+                else:
+                    warned_by = vap_warning_name(proc.stderr)
+                    if warned_by == policy_name:
+                        test_passed = True
+                        print(colored('Test passed!','green'))
+                    elif warned_by == release_policy_name:
+                        print(colored('Test failed: candidate not verified (warning from installed policy "' + release_policy_name + '"); cannot prove "' + policy_name + '" would warn','red'))
+                        print(proc.stderr)
+                    elif warned_by:
+                        print(colored('Test failed: expected VAP warning from "' + policy_name + '" but got warning from "' + warned_by + '"','red'))
+                        print(proc.stderr)
+                    else:
+                        print(colored('Test failed: expected VAP warning from "' + policy_name + '" but none was emitted','red'))
+                        print(proc.stderr)
         finally:
             print(colored('Cleaning up...', 'yellow'))
             # Delete each resource created by this test independently so one
