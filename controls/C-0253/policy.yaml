@@ -1,0 +1,43 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: "kubescape-c-0253-deny-deprecated-k8s-registry-images"
+  labels:
+    controlId: "C-0253"
+  annotations:
+    controlUrl: "https://kubescape.io/docs/controls/c-0253/"
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+    - apiGroups:   [""]
+      apiVersions: ["v1"]
+      operations:  ["CREATE", "UPDATE"]
+      resources:   ["pods", "pods/ephemeralcontainers"]
+    - apiGroups:   ["apps"]
+      apiVersions: ["v1"]
+      operations:  ["CREATE", "UPDATE"]
+      resources:   ["deployments","replicasets","daemonsets","statefulsets"]
+    - apiGroups:   ["batch"]
+      apiVersions: ["v1"]
+      operations:  ["CREATE", "UPDATE"]
+      resources:   ["jobs","cronjobs"]
+  # Like the Rego rule, objects outside kube-system are not evaluated at all.
+  matchConditions:
+  - name: kube-system-only
+    expression: "has(object.metadata.namespace) && object.metadata.namespace == 'kube-system'"
+  variables:
+    # As in the Rego rule, ephemeral containers are only read from Pods.
+    - name: containers
+      expression: |
+        object.kind == 'Pod'
+          ? object.spec.containers + (has(object.spec.initContainers) ? object.spec.initContainers : []) + (has(object.spec.ephemeralContainers) ? object.spec.ephemeralContainers : [])
+          : object.kind in ['Deployment','ReplicaSet','DaemonSet','StatefulSet','Job']
+            ? object.spec.template.spec.containers + (has(object.spec.template.spec.initContainers) ? object.spec.template.spec.initContainers : [])
+            : object.kind == 'CronJob'
+              ? object.spec.jobTemplate.spec.template.spec.containers + (has(object.spec.jobTemplate.spec.template.spec.initContainers) ? object.spec.jobTemplate.spec.template.spec.initContainers : [])
+              : []
+  validations:
+    - expression: >-
+        variables.containers.all(c, !has(c.image) || !c.image.startsWith('k8s.gcr.io/'))
+      messageExpression: 'object.kind + "/" + object.metadata.name + " uses an image from the deprecated k8s.gcr.io registry; use registry.k8s.io (see more at https://kubescape.io/docs/controls/c-0253/)"'

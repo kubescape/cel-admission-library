@@ -1,0 +1,56 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: "kubescape-c-0306-deny-images-not-pinned-to-digest"
+  labels:
+    controlId: "C-0306"
+  annotations:
+    controlUrl: "https://kubescape.io/docs/controls/c-0306/"
+spec:
+  failurePolicy: Fail
+  paramKind:
+    apiVersion: kubescape.io/v1
+    kind: ControlConfiguration
+  matchConstraints:
+    resourceRules:
+    - apiGroups:   [""]
+      apiVersions: ["v1"]
+      operations:  ["CREATE", "UPDATE"]
+      resources:   ["pods", "pods/ephemeralcontainers"]
+    - apiGroups:   ["apps"]
+      apiVersions: ["v1"]
+      operations:  ["CREATE", "UPDATE"]
+      resources:   ["deployments","replicasets","daemonsets","statefulsets"]
+    - apiGroups:   ["batch"]
+      apiVersions: ["v1"]
+      operations:  ["CREATE", "UPDATE"]
+      resources:   ["jobs","cronjobs"]
+  variables:
+    - name: containers
+      expression: |
+        object.kind == 'Pod'
+          ? object.spec.containers + (has(object.spec.initContainers) ? object.spec.initContainers : []) + (has(object.spec.ephemeralContainers) ? object.spec.ephemeralContainers : [])
+          : object.kind in ['Deployment','ReplicaSet','DaemonSet','StatefulSet','Job']
+            ? object.spec.template.spec.containers + (has(object.spec.template.spec.initContainers) ? object.spec.template.spec.initContainers : []) + (has(object.spec.template.spec.ephemeralContainers) ? object.spec.template.spec.ephemeralContainers : [])
+            : object.kind == 'CronJob'
+              ? object.spec.jobTemplate.spec.template.spec.containers + (has(object.spec.jobTemplate.spec.template.spec.initContainers) ? object.spec.jobTemplate.spec.template.spec.initContainers : []) + (has(object.spec.jobTemplate.spec.template.spec.ephemeralContainers) ? object.spec.jobTemplate.spec.template.spec.ephemeralContainers : [])
+              : []
+    # Configurations written before this setting existed do not have it.
+    - name: exemptRepositories
+      expression: >-
+        has(params.settings.imageDigestExemptRepositories) ? params.settings.imageDigestExemptRepositories : []
+  validations:
+    # sha256, sha512 and blake3 digests must have their exact length. Other
+    # algorithms only need the OCI digest form. An exempt repository matches at
+    # a boundary, so "registry/app" does not also exempt "registry/app-evil".
+    - expression: >-
+        variables.containers.all(c,
+          !has(c.image) ||
+          c.image.matches('@sha256:[a-f0-9]{64}$') ||
+          c.image.matches('@sha512:[a-f0-9]{128}$') ||
+          c.image.matches('@blake3:[a-f0-9]{64}$') ||
+          (c.image.matches('@([a-z0-9]+([.+_-][a-z0-9]+)*):[a-zA-Z0-9=_-]+$') &&
+            !c.image.matches('@(sha256|sha512|blake3):')) ||
+          variables.exemptRepositories.exists(r,
+            c.image == r || c.image.startsWith(r + '/') || c.image.startsWith(r + ':') || c.image.startsWith(r + '@')))
+      messageExpression: 'object.kind + "/" + object.metadata.name + " has a container image that is not pinned to a digest (see more at https://kubescape.io/docs/controls/c-0306/)"'
