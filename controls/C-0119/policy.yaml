@@ -1,0 +1,43 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: "kubescape-c-0119-deny-api-server-authorization-mode-without-node"
+  labels:
+    controlId: "C-0119"
+  annotations:
+    controlUrl: "https://kubescape.io/docs/controls/c-0119/"
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+    - apiGroups:   [""]
+      apiVersions: ["v1"]
+      operations:  ["CREATE", "UPDATE"]
+      resources:   ["pods"]
+  matchConditions:
+    # The API server Pod, as the Rego rule identifies it: a Pod in kube-system
+    # with a single container whose first command word ends in kube-apiserver.
+    - name: is-api-server
+      expression: >-
+        object.metadata.namespace == 'kube-system' &&
+        object.spec.containers.size() == 1 &&
+        has(object.spec.containers[0].command) &&
+        object.spec.containers[0].command.size() > 0 &&
+        object.spec.containers[0].command[0].endsWith('kube-apiserver')
+  variables:
+    # The flags of the container: command and args together, because kubeadm
+    # puts them in command while RKE2 and k3s pass them through args.
+    - name: flags
+      expression: >-
+        object.spec.containers[0].command +
+        (has(object.spec.containers[0].args) ? object.spec.containers[0].args : [])
+    - name: authz
+      expression: >-
+        variables.flags.filter(a, a.startsWith('--authorization-mode='))
+    - name: authzBare
+      expression: >-
+        variables.flags.exists(a, a == '--authorization-mode')
+  validations:
+    - expression: >-
+        variables.authzBare || (variables.authz.size() > 0 && variables.authz[variables.authz.size() - 1].matches('^--authorization-mode=(.*,)?Node(,.*)?$'))
+      message: "The API server does not include Node in --authorization-mode; add it (see more at https://kubescape.io/docs/controls/c-0119/)"

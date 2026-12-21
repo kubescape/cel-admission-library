@@ -1,0 +1,60 @@
+[
+  {
+    "name": "API server with both flags is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--kubelet-client-certificate=/pki/apiserver-kubelet-client.crt\", \"--kubelet-client-key=/pki/apiserver-kubelet-client.key\"]"
+    ]
+  },
+  {
+    "name": "API server with both flags in args is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\"]",
+      "spec.containers.[0].args=[\"--kubelet-client-certificate=/pki/c.crt\", \"--kubelet-client-key=/pki/c.key\"]"
+    ]
+  },
+  {
+    "name": "API server with only the certificate is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--kubelet-client-certificate=/pki/c.crt\"]"
+    ]
+  },
+  {
+    "name": "API server with only the key is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--kubelet-client-key=/pki/c.key\"]"
+    ]
+  },
+  {
+    "name": "API server with neither flag is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=false\"]"
+    ]
+  },
+  {
+    "name": "API server with an empty certificate value is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--kubelet-client-certificate=\", \"--kubelet-client-key=/pki/c.key\"]"
+    ]
+  },
+  {
+    "name": "A Pod outside kube-system is not the API server and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\"]",
+      "metadata.namespace=default"
+    ]
+  }
+]

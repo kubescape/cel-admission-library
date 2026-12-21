@@ -1,0 +1,44 @@
+[
+  {
+    "name": "API server with --kubelet-certificate-authority is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--kubelet-certificate-authority=/pki/ca.crt\"]"
+    ]
+  },
+  {
+    "name": "API server with the flag in args is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\"]",
+      "spec.containers.[0].args=[\"--kubelet-certificate-authority=/pki/ca.crt\"]"
+    ]
+  },
+  {
+    "name": "API server without the flag is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=false\"]"
+    ]
+  },
+  {
+    "name": "API server with an empty value is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--kubelet-certificate-authority=\"]"
+    ]
+  },
+  {
+    "name": "A Pod outside kube-system is not the API server and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\"]",
+      "metadata.namespace=default"
+    ]
+  }
+]

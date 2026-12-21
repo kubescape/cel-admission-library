@@ -1,0 +1,76 @@
+[
+  {
+    "name": "API server with Node is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=Node\"]"
+    ]
+  },
+  {
+    "name": "API server with Node in a list is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=RBAC,Node\"]"
+    ]
+  },
+  {
+    "name": "API server with Node in args is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\"]",
+      "spec.containers.[0].args=[\"--authorization-mode=RBAC,Node\"]"
+    ]
+  },
+  {
+    "name": "API server without Node is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=RBAC\"]"
+    ]
+  },
+  {
+    "name": "API server without the flag is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=false\"]"
+    ]
+  },
+  {
+    "name": "A mode that only contains the name is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=NotNode\"]"
+    ]
+  },
+  {
+    "name": "The last occurrence wins: Node then RBAC is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=Node\", \"--authorization-mode=RBAC\"]"
+    ]
+  },
+  {
+    "name": "A flag with a separate value is not evaluated and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode\", \"RBAC\"]"
+    ]
+  },
+  {
+    "name": "A Pod outside kube-system is not the API server and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=false\"]",
+      "metadata.namespace=default"
+    ]
+  }
+]

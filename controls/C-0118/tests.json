@@ -1,0 +1,68 @@
+[
+  {
+    "name": "API server with Node,RBAC is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=Node,RBAC\"]"
+    ]
+  },
+  {
+    "name": "API server with only AlwaysAllow is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=AlwaysAllow\"]"
+    ]
+  },
+  {
+    "name": "API server with AlwaysAllow in a list is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=Node,AlwaysAllow,RBAC\"]"
+    ]
+  },
+  {
+    "name": "API server with AlwaysAllow in args is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\"]",
+      "spec.containers.[0].args=[\"--authorization-mode=AlwaysAllow\"]"
+    ]
+  },
+  {
+    "name": "A mode that only contains the name is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=NotAlwaysAllowed\"]"
+    ]
+  },
+  {
+    "name": "API server without the flag is allowed, as in the Rego rule",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=false\"]"
+    ]
+  },
+  {
+    "name": "The last occurrence wins: AlwaysAllow then RBAC is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=AlwaysAllow\", \"--authorization-mode=RBAC\"]"
+    ]
+  },
+  {
+    "name": "A Pod outside kube-system is not the API server and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=AlwaysAllow\"]",
+      "metadata.namespace=default"
+    ]
+  }
+]

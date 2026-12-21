@@ -1,0 +1,43 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: "kubescape-c-0116-deny-api-server-without-kubelet-client-certificate"
+  labels:
+    controlId: "C-0116"
+  annotations:
+    controlUrl: "https://kubescape.io/docs/controls/c-0116/"
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+    - apiGroups:   [""]
+      apiVersions: ["v1"]
+      operations:  ["CREATE", "UPDATE"]
+      resources:   ["pods"]
+  matchConditions:
+    # The API server Pod, as the Rego rule identifies it: a Pod in kube-system
+    # with a single container whose first command word ends in kube-apiserver.
+    - name: is-api-server
+      expression: >-
+        object.metadata.namespace == 'kube-system' &&
+        object.spec.containers.size() == 1 &&
+        has(object.spec.containers[0].command) &&
+        object.spec.containers[0].command.size() > 0 &&
+        object.spec.containers[0].command[0].endsWith('kube-apiserver')
+  variables:
+    # The flags of the container: command and args together, because kubeadm
+    # puts them in command while RKE2 and k3s pass them through args.
+    - name: flags
+      expression: >-
+        object.spec.containers[0].command +
+        (has(object.spec.containers[0].args) ? object.spec.containers[0].args : [])
+    - name: kubeletClientCert
+      expression: >-
+        variables.flags.filter(a, a == '--kubelet-client-certificate' || a.startsWith('--kubelet-client-certificate='))
+    - name: kubeletClientKey
+      expression: >-
+        variables.flags.filter(a, a == '--kubelet-client-key' || a.startsWith('--kubelet-client-key='))
+  validations:
+    - expression: >-
+        (variables.kubeletClientCert.size() > 0 && variables.kubeletClientCert[variables.kubeletClientCert.size() - 1] != '--kubelet-client-certificate=') && (variables.kubeletClientKey.size() > 0 && variables.kubeletClientKey[variables.kubeletClientKey.size() - 1] != '--kubelet-client-key=')
+      message: "The API server does not use a client certificate for the kubelets; set --kubelet-client-certificate and --kubelet-client-key (see more at https://kubescape.io/docs/controls/c-0116/)"

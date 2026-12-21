@@ -1,0 +1,22 @@
+# Kubescape C-0113: Ensure that the API Server --anonymous-auth argument is set to false
+
+## Why this policy is required:
+With anonymous requests enabled, anyone who can reach the API server can send requests without credentials. Authorization still applies, but any permission granted to `system:anonymous` or `system:unauthenticated` becomes public.
+
+## Severity Level: High
+
+## Configuration Parameters:
+* Not Configurable
+
+## Resources this policy could be applied to:
+* Pod
+
+## What does this policy do:
+This policy finds the API server Pod and reads the effective value of `--anonymous-auth`, which is the last occurrence in `command` and `args`. The Pod is denied when the flag is missing, because it defaults to true, or when its value is true. A bare `--anonymous-auth` and every spelling that Go's `strconv.ParseBool` reads as true (`1`, `t`, `T`, `true`, `TRUE`, `True`) count as true.
+
+The API server Pod is identified as in the Rego rule: a Pod in the `kube-system` namespace with one container whose first command word ends in `kube-apiserver`. Flags are read from `command` and `args` together, so the check covers kubeadm, which puts them in `command`, and RKE2 or k3s, which pass them through `args`.
+
+A static Pod is started by the kubelet without the API server, so this policy can only judge the mirror Pod that the kubelet creates in the API. It does not stop a static Pod from running. See [the migration inventory](/docs/rego-cel-migration.md).
+
+## Implementing this policy in the Cluster:
+[Refer here for using the policy in the cluster](https://github.com/kubescape/cel-admission-library#using-the-library)

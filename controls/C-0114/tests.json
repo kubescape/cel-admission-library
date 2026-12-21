@@ -1,0 +1,68 @@
+[
+  {
+    "name": "API server without --token-auth-file is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=false\"]"
+    ]
+  },
+  {
+    "name": "API server with --token-auth-file is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--token-auth-file=/etc/kubernetes/tokens.csv\"]"
+    ]
+  },
+  {
+    "name": "API server with --token-auth-file in args is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\"]",
+      "spec.containers.[0].args=[\"--token-auth-file=/etc/kubernetes/tokens.csv\"]"
+    ]
+  },
+  {
+    "name": "API server with an empty --token-auth-file= is allowed, it sets no file",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--token-auth-file=\"]"
+    ]
+  },
+  {
+    "name": "The last occurrence wins: a file after an empty value is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--token-auth-file=\", \"--token-auth-file=/tokens.csv\"]"
+    ]
+  },
+  {
+    "name": "The last occurrence wins: an empty value after a file is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--token-auth-file=/tokens.csv\", \"--token-auth-file=\"]"
+    ]
+  },
+  {
+    "name": "A flag that only starts with the same letters is not --token-auth-file",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--token-auth-file-extra=/x\"]"
+    ]
+  },
+  {
+    "name": "A Pod outside kube-system is not the API server and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--token-auth-file=/x\"]",
+      "metadata.namespace=default"
+    ]
+  }
+]
