@@ -136,5 +136,13 @@
     "field_change_list": [
       "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=\\\"Node,RBAC\\\"\"]"
     ]
+  },
+  {
+    "name": "A CSV-quoted RBAC inside a mixed list is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=Node,\\\"RBAC\\\"\"]"
+    ]
   }
 ]

@@ -203,6 +203,14 @@
     ]
   },
   {
+    "name": "A CSV-quoted AlwaysAllow inside a mixed list is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=Node,\\\"AlwaysAllow\\\"\"]"
+    ]
+  },
+  {
     "name": "A $(VAR) reference in --authorization-config is blocked, it can expand to an empty path",
     "template": "pod-kube-apiserver.yaml",
     "expected": "fail",
