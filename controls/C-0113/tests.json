@@ -143,5 +143,29 @@
     "field_change_list": [
       "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-path\", \"--anonymous-auth=false\"]"
     ]
+  },
+  {
+    "name": "The binary repeated as an argument is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"kube-apiserver\", \"--anonymous-auth=false\"]"
+    ]
+  },
+  {
+    "name": "The flag name with underscores is the same flag and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous_auth=false\"]"
+    ]
+  },
+  {
+    "name": "The flag name with underscores is the same flag and true is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous_auth=true\"]"
+    ]
   }
 ]

@@ -64,5 +64,21 @@
       "spec.containers.[0].command=[\"kube-apiserver\"]",
       "metadata.namespace=default"
     ]
+  },
+  {
+    "name": "The binary repeated as an argument is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"kube-apiserver\", \"--kubelet-certificate-authority=/pki/ca.crt\"]"
+    ]
+  },
+  {
+    "name": "The flag name with underscores is the same flag and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--kubelet_certificate_authority=/pki/ca.crt\"]"
+    ]
   }
 ]

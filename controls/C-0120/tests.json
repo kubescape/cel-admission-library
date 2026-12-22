@@ -104,5 +104,29 @@
       "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=false\"]",
       "metadata.namespace=default"
     ]
+  },
+  {
+    "name": "The binary repeated as an argument is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"kube-apiserver\", \"--authorization-mode=RBAC\"]"
+    ]
+  },
+  {
+    "name": "The flag name with underscores is the same flag: RBAC is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization_mode=Node,RBAC\"]"
+    ]
+  },
+  {
+    "name": "The flag name with underscores accumulates with the dashed one",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=Node\", \"--authorization_mode=RBAC\"]"
+    ]
   }
 ]

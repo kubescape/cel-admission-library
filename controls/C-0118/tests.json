@@ -104,5 +104,29 @@
       "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=AlwaysAllow\"]",
       "metadata.namespace=default"
     ]
+  },
+  {
+    "name": "The binary repeated as an argument is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"kube-apiserver\", \"--authorization-mode=Node,RBAC\"]"
+    ]
+  },
+  {
+    "name": "The flag name with underscores counts: Node,RBAC then AlwaysAllow is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=Node,RBAC\", \"--authorization_mode=AlwaysAllow\"]"
+    ]
+  },
+  {
+    "name": "The flag name with underscores is allowed when it lists safe modes",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization_mode=Node,RBAC\"]"
+    ]
   }
 ]

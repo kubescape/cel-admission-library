@@ -88,5 +88,21 @@
       "spec.containers.[0].command=[\"kube-apiserver\", \"--token-auth-file=/x\"]",
       "metadata.namespace=default"
     ]
+  },
+  {
+    "name": "The binary repeated as an argument is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"kube-apiserver\", \"--anonymous-auth=false\"]"
+    ]
+  },
+  {
+    "name": "The flag name with underscores is the same flag and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--token_auth_file=/tokens.csv\"]"
+    ]
   }
 ]
