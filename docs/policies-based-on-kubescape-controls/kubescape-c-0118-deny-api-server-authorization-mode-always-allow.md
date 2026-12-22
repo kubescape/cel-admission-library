@@ -12,7 +12,7 @@ The AlwaysAllow authorization mode lets every request through without any check,
 * Pod
 
 ## What does this policy do:
-This policy finds the API server Pod and reads the effective `--authorization-mode`, which the API server accumulates over every `--authorization-mode=` occurrence in `command` and `args`, so a mode given in an earlier occurrence stays active. The Pod is denied when any occurrence lists `AlwaysAllow`, and when an argument is not written as `--name=value`. A Pod with no `--authorization-mode` flag is allowed, as in the Rego rule.
+This policy finds the API server Pod and reads the effective `--authorization-mode`, which the API server accumulates over every `--authorization-mode=` occurrence in `command` and `args`, so a mode given in an earlier occurrence stays active. The Pod is denied when any occurrence lists `AlwaysAllow`, and when an argument is not written as `--name=value`. Without `--authorization-mode` the API server authorizes with `AlwaysAllow`, so a Pod with no `--authorization-mode` is also denied, unless `--authorization-config` is set to a non-empty file name. The authorizers in that file cannot be read from the Pod, so the policy does not judge them. The Rego rule allows a Pod with no `--authorization-mode`; this policy is stricter because the default is insecure.
 
 The API server Pod is identified as in the Rego rule: a Pod in the `kube-system` namespace with one container whose first command word ends in `kube-apiserver`. Flags are read from `command` and `args` together, so the check covers kubeadm, which puts them in `command`, and RKE2 or k3s, which pass them through `args`.
 

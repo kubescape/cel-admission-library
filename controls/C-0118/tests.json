@@ -41,11 +41,76 @@
     ]
   },
   {
-    "name": "API server without the flag is allowed, as in the Rego rule",
+    "name": "API server without the flag defaults to AlwaysAllow and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=false\"]"
+    ]
+  },
+  {
+    "name": "An empty --authorization-mode= sets no mode and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=\"]"
+    ]
+  },
+  {
+    "name": "API server without the flag but with --authorization-config is allowed, the file is not judged",
     "template": "pod-kube-apiserver.yaml",
     "expected": "pass",
     "field_change_list": [
-      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=false\"]"
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-config=/etc/kubernetes/authorization.yaml\"]"
+    ]
+  },
+  {
+    "name": "The same in args is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\"]",
+      "spec.containers.[0].args=[\"--authorization-config=/etc/kubernetes/authorization.yaml\"]"
+    ]
+  },
+  {
+    "name": "The flag name with underscores is the same flag and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization_config=/etc/kubernetes/authorization.yaml\"]"
+    ]
+  },
+  {
+    "name": "An empty --authorization-config= does not set a file and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-config=\"]"
+    ]
+  },
+  {
+    "name": "The last occurrence of --authorization-config wins: an empty value after a file is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-config=/etc/a.yaml\", \"--authorization-config=\"]"
+    ]
+  },
+  {
+    "name": "--authorization-config does not excuse AlwaysAllow in --authorization-mode",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-config=/etc/a.yaml\", \"--authorization-mode=AlwaysAllow\"]"
+    ]
+  },
+  {
+    "name": "--authorization-config with a mode without AlwaysAllow is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-config=/etc/a.yaml\", \"--authorization-mode=Node,RBAC\"]"
     ]
   },
   {

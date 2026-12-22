@@ -44,10 +44,13 @@ spec:
     - name: authz
       expression: >-
         variables.flags.filter(a, a.matches('^--authorization[-_]mode='))
+    - name: authzConfig
+      expression: >-
+        variables.flags.filter(a, a.matches('^--authorization[-_]config='))
   validations:
     - expression: >-
         !variables.unreadable
       message: "The API server arguments cannot be read; write every argument after the binary as --name=value (see more at https://kubescape.io/docs/controls/c-0118/)"
     - expression: >-
-        variables.unreadable || !variables.authz.exists(a, a.matches('^--authorization[-_]mode=(.*,)?AlwaysAllow(,.*)?$'))
-      message: "The API server authorizes every request; remove AlwaysAllow from --authorization-mode (see more at https://kubescape.io/docs/controls/c-0118/)"
+        variables.unreadable || (!variables.authz.exists(a, a.matches('^--authorization[-_]mode=(.*,)?AlwaysAllow(,.*)?$')) && (variables.authz.exists(a, !a.matches('^--[^=]+=$')) || (variables.authzConfig.size() > 0 && !variables.authzConfig[variables.authzConfig.size() - 1].matches('^--[^=]+=$'))))
+      message: "The API server authorizes every request: --authorization-mode lists AlwaysAllow, or it is missing and defaults to AlwaysAllow; set --authorization-mode without AlwaysAllow or point --authorization-config at an authorization file (see more at https://kubescape.io/docs/controls/c-0118/)"

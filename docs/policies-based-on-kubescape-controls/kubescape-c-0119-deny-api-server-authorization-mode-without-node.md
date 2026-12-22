@@ -12,7 +12,7 @@ Without the Node authorizer a kubelet can read objects that are not associated w
 * Pod
 
 ## What does this policy do:
-This policy finds the API server Pod and reads the effective `--authorization-mode`, which the API server accumulates over every `--authorization-mode=` occurrence in `command` and `args`. The Pod is denied when no occurrence lists `Node`, when the flag is missing, and when an argument is not written as `--name=value`.
+This policy finds the API server Pod and reads the effective `--authorization-mode`, which the API server accumulates over every `--authorization-mode=` occurrence in `command` and `args`. The Pod is denied when no occurrence lists `Node`, when the flag is missing (the authorizers that `--authorization-config` sets cannot be read from the Pod, so a Pod that relies on it is denied too), and when an argument is not written as `--name=value`.
 
 The API server Pod is identified as in the Rego rule: a Pod in the `kube-system` namespace with one container whose first command word ends in `kube-apiserver`. Flags are read from `command` and `args` together, so the check covers kubeadm, which puts them in `command`, and RKE2 or k3s, which pass them through `args`.
 
