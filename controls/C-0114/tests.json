@@ -25,6 +25,14 @@
     ]
   },
   {
+    "name": "API server with a separate --token-auth-file value is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--token-auth-file\", \"/etc/kubernetes/tokens.csv\"]"
+    ]
+  },
+  {
     "name": "API server with an empty --token-auth-file= is allowed, it sets no file",
     "template": "pod-kube-apiserver.yaml",
     "expected": "pass",

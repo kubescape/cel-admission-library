@@ -39,5 +39,5 @@ spec:
         variables.flags.filter(a, a == '--kubelet-client-key' || a.startsWith('--kubelet-client-key='))
   validations:
     - expression: >-
-        (variables.kubeletClientCert.size() > 0 && variables.kubeletClientCert[variables.kubeletClientCert.size() - 1] != '--kubelet-client-certificate=') && (variables.kubeletClientKey.size() > 0 && variables.kubeletClientKey[variables.kubeletClientKey.size() - 1] != '--kubelet-client-key=')
-      message: "The API server does not use a client certificate for the kubelets; set --kubelet-client-certificate and --kubelet-client-key (see more at https://kubescape.io/docs/controls/c-0116/)"
+        (variables.kubeletClientCert.size() > 0 && !variables.kubeletClientCert.exists(a, a == '--kubelet-client-certificate') && variables.kubeletClientCert[variables.kubeletClientCert.size() - 1] != '--kubelet-client-certificate=') && (variables.kubeletClientKey.size() > 0 && !variables.kubeletClientKey.exists(a, a == '--kubelet-client-key') && variables.kubeletClientKey[variables.kubeletClientKey.size() - 1] != '--kubelet-client-key=')
+      message: "The API server does not use a client certificate for the kubelets; set --kubelet-client-certificate=<file> and --kubelet-client-key=<file>, written with an equals sign (see more at https://kubescape.io/docs/controls/c-0116/)"

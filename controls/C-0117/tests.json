@@ -33,6 +33,22 @@
     ]
   },
   {
+    "name": "API server with a separate empty value is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--kubelet-certificate-authority\", \"\"]"
+    ]
+  },
+  {
+    "name": "API server with a separate non-empty value is blocked, the form is not evaluated",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--kubelet-certificate-authority\", \"/pki/ca.crt\"]"
+    ]
+  },
+  {
     "name": "A Pod outside kube-system is not the API server and is allowed",
     "template": "pod-kube-apiserver.yaml",
     "expected": "pass",

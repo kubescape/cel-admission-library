@@ -34,7 +34,10 @@ spec:
     - name: authz
       expression: >-
         variables.flags.filter(a, a.startsWith('--authorization-mode='))
+    - name: authzBare
+      expression: >-
+        variables.flags.exists(a, a == '--authorization-mode')
   validations:
     - expression: >-
-        variables.authz.size() == 0 || !variables.authz[variables.authz.size() - 1].matches('^--authorization-mode=(.*,)?AlwaysAllow(,.*)?$')
-      message: "The API server authorizes every request; remove AlwaysAllow from --authorization-mode (see more at https://kubescape.io/docs/controls/c-0118/)"
+        !variables.authzBare && !variables.authz.exists(a, a.matches('^--authorization-mode=(.*,)?AlwaysAllow(,.*)?$'))
+      message: "The API server authorizes every request, or its authorization mode cannot be read; remove AlwaysAllow from --authorization-mode and write it as --authorization-mode=<modes> (see more at https://kubescape.io/docs/controls/c-0118/)"

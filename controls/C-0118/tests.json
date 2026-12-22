@@ -49,11 +49,43 @@
     ]
   },
   {
-    "name": "The last occurrence wins: AlwaysAllow then RBAC is allowed",
+    "name": "The modes of repeated flags add up: AlwaysAllow then RBAC is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=AlwaysAllow\", \"--authorization-mode=RBAC\"]"
+    ]
+  },
+  {
+    "name": "The modes of repeated flags add up: Node,RBAC then AlwaysAllow is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=Node,RBAC\", \"--authorization-mode=AlwaysAllow\"]"
+    ]
+  },
+  {
+    "name": "Repeated flags without AlwaysAllow are allowed",
     "template": "pod-kube-apiserver.yaml",
     "expected": "pass",
     "field_change_list": [
-      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=AlwaysAllow\", \"--authorization-mode=RBAC\"]"
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=Node\", \"--authorization-mode=RBAC\"]"
+    ]
+  },
+  {
+    "name": "A separate AlwaysAllow value is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode\", \"AlwaysAllow\"]"
+    ]
+  },
+  {
+    "name": "A separate Node,RBAC value is blocked, the form is not evaluated",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode\", \"Node,RBAC\"]"
     ]
   },
   {

@@ -36,5 +36,5 @@ spec:
         variables.flags.filter(a, a == '--kubelet-certificate-authority' || a.startsWith('--kubelet-certificate-authority='))
   validations:
     - expression: >-
-        (variables.kubeletCa.size() > 0 && variables.kubeletCa[variables.kubeletCa.size() - 1] != '--kubelet-certificate-authority=')
-      message: "The API server does not verify the kubelet serving certificate; set --kubelet-certificate-authority (see more at https://kubescape.io/docs/controls/c-0117/)"
+        (variables.kubeletCa.size() > 0 && !variables.kubeletCa.exists(a, a == '--kubelet-certificate-authority') && variables.kubeletCa[variables.kubeletCa.size() - 1] != '--kubelet-certificate-authority=')
+      message: "The API server does not verify the kubelet serving certificate; set --kubelet-certificate-authority=<file>, written with an equals sign (see more at https://kubescape.io/docs/controls/c-0117/)"

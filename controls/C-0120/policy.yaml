@@ -39,5 +39,5 @@ spec:
         variables.flags.exists(a, a == '--authorization-mode')
   validations:
     - expression: >-
-        variables.authzBare || (variables.authz.size() > 0 && variables.authz[variables.authz.size() - 1].matches('^--authorization-mode=(.*,)?RBAC(,.*)?$'))
-      message: "The API server does not include RBAC in --authorization-mode; add it (see more at https://kubescape.io/docs/controls/c-0120/)"
+        !variables.authzBare && variables.authz.exists(a, a.matches('^--authorization-mode=(.*,)?RBAC(,.*)?$'))
+      message: "The API server does not include RBAC in --authorization-mode, or the flag cannot be read; add RBAC and write it as --authorization-mode=<modes> (see more at https://kubescape.io/docs/controls/c-0120/)"

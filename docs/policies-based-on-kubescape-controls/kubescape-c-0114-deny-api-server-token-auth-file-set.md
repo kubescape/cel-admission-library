@@ -12,7 +12,7 @@ Static token files keep credentials in clear text on the control plane node, nev
 * Pod
 
 ## What does this policy do:
-This policy finds the API server Pod and reads the effective value of `--token-auth-file`, which is the last occurrence in `command` and `args`. The Pod is denied when the flag is set to a non-empty file name.
+This policy finds the API server Pod and reads the effective value of `--token-auth-file`, which is the last occurrence in `command` and `args`. The Pod is denied when the flag is set to a non-empty file name. The flag given as a separate argument (`--token-auth-file /file`) also counts as set.
 
 The API server Pod is identified as in the Rego rule: a Pod in the `kube-system` namespace with one container whose first command word ends in `kube-apiserver`. Flags are read from `command` and `args` together, so the check covers kubeadm, which puts them in `command`, and RKE2 or k3s, which pass them through `args`.
 

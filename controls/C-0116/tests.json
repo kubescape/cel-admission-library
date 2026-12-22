@@ -49,6 +49,30 @@
     ]
   },
   {
+    "name": "API server with a separate empty certificate value is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--kubelet-client-certificate\", \"\", \"--kubelet-client-key=/pki/c.key\"]"
+    ]
+  },
+  {
+    "name": "API server with a separate empty key value is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--kubelet-client-certificate=/pki/c.crt\", \"--kubelet-client-key\", \"\"]"
+    ]
+  },
+  {
+    "name": "API server with separate non-empty values is blocked, the form is not evaluated",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--kubelet-client-certificate\", \"/pki/c.crt\", \"--kubelet-client-key\", \"/pki/c.key\"]"
+    ]
+  },
+  {
     "name": "A Pod outside kube-system is not the API server and is allowed",
     "template": "pod-kube-apiserver.yaml",
     "expected": "pass",

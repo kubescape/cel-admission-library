@@ -36,5 +36,5 @@ spec:
         variables.flags.filter(a, a == '--token-auth-file' || a.startsWith('--token-auth-file='))
   validations:
     - expression: >-
-        !(variables.tokenAuthFile.size() > 0 && variables.tokenAuthFile[variables.tokenAuthFile.size() - 1] != '--token-auth-file=')
+        !(variables.tokenAuthFile.exists(a, a == '--token-auth-file') || (variables.tokenAuthFile.size() > 0 && variables.tokenAuthFile[variables.tokenAuthFile.size() - 1] != '--token-auth-file='))
       message: "The API server reads static token credentials; remove --token-auth-file (see more at https://kubescape.io/docs/controls/c-0114/)"
