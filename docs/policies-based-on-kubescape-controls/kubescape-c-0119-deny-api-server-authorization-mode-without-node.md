@@ -12,9 +12,11 @@ Without the Node authorizer a kubelet can read objects that are not associated w
 * Pod
 
 ## What does this policy do:
-This policy finds the API server Pod and reads the effective `--authorization-mode`, which the API server accumulates over every `--authorization-mode=` occurrence in `command` and `args`. The Pod is denied when no occurrence lists `Node`, when the flag is missing, and when it is given as a separate argument (`--authorization-mode Node`), which the policy cannot read.
+This policy finds the API server Pod and reads the effective `--authorization-mode`, which the API server accumulates over every `--authorization-mode=` occurrence in `command` and `args`. The Pod is denied when no occurrence lists `Node`, when the flag is missing, and when an argument is not written as `--name=value`.
 
 The API server Pod is identified as in the Rego rule: a Pod in the `kube-system` namespace with one container whose first command word ends in `kube-apiserver`. Flags are read from `command` and `args` together, so the check covers kubeadm, which puts them in `command`, and RKE2 or k3s, which pass them through `args`.
+
+Flags are matched as `--name=value`. The policy does not know which flags take a value, so after `--audit-log-path` a value such as `--authorization-mode=Node` could be a real flag or the file name that pflag consumed. A Pod with any argument after the binary that is not written as `--name=value` is therefore denied, and the message says why.
 
 A static Pod is started by the kubelet without the API server, so this policy can only judge the mirror Pod that the kubelet creates in the API. It does not stop a static Pod from running. See [the migration inventory](/docs/rego-cel-migration.md).
 

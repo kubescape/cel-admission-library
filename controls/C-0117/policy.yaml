@@ -31,10 +31,18 @@ spec:
       expression: >-
         object.spec.containers[0].command +
         (has(object.spec.containers[0].args) ? object.spec.containers[0].args : [])
+    # A flag written as "--name value" makes pflag take the next argument as the
+    # value, but which flags take a value is not known here. Without that, a
+    # value such as "--authorization-mode=Node" after "--audit-log-path" cannot be
+    # told from a real flag. So every argument after the binary has to be written
+    # as --name=value, and the policy denies a Pod that is not.
+    - name: unreadable
+      expression: >-
+        variables.flags.exists(a, a != object.spec.containers[0].command[0] && !a.matches('^--[^=]+='))
     - name: kubeletCa
       expression: >-
         variables.flags.filter(a, a == '--kubelet-certificate-authority' || a.startsWith('--kubelet-certificate-authority='))
   validations:
     - expression: >-
-        (variables.kubeletCa.size() > 0 && !variables.kubeletCa.exists(a, a == '--kubelet-certificate-authority') && variables.kubeletCa[variables.kubeletCa.size() - 1] != '--kubelet-certificate-authority=')
-      message: "The API server does not verify the kubelet serving certificate; set --kubelet-certificate-authority=<file>, written with an equals sign (see more at https://kubescape.io/docs/controls/c-0117/)"
+        !variables.unreadable && (variables.kubeletCa.size() > 0 && variables.kubeletCa[variables.kubeletCa.size() - 1] != '--kubelet-certificate-authority=')
+      message: "The API server does not verify the kubelet serving certificate; set --kubelet-certificate-authority=<file>, with every argument written as --name=value (see more at https://kubescape.io/docs/controls/c-0117/)"

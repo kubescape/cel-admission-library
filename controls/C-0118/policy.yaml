@@ -31,13 +31,18 @@ spec:
       expression: >-
         object.spec.containers[0].command +
         (has(object.spec.containers[0].args) ? object.spec.containers[0].args : [])
+    # A flag written as "--name value" makes pflag take the next argument as the
+    # value, but which flags take a value is not known here. Without that, a
+    # value such as "--authorization-mode=Node" after "--audit-log-path" cannot be
+    # told from a real flag. So every argument after the binary has to be written
+    # as --name=value, and the policy denies a Pod that is not.
+    - name: unreadable
+      expression: >-
+        variables.flags.exists(a, a != object.spec.containers[0].command[0] && !a.matches('^--[^=]+='))
     - name: authz
       expression: >-
         variables.flags.filter(a, a.startsWith('--authorization-mode='))
-    - name: authzBare
-      expression: >-
-        variables.flags.exists(a, a == '--authorization-mode')
   validations:
     - expression: >-
-        !variables.authzBare && !variables.authz.exists(a, a.matches('^--authorization-mode=(.*,)?AlwaysAllow(,.*)?$'))
-      message: "The API server authorizes every request, or its authorization mode cannot be read; remove AlwaysAllow from --authorization-mode and write it as --authorization-mode=<modes> (see more at https://kubescape.io/docs/controls/c-0118/)"
+        !variables.unreadable && !variables.authz.exists(a, a.matches('^--authorization-mode=(.*,)?AlwaysAllow(,.*)?$'))
+      message: "The API server authorizes every request, or the arguments cannot be read; remove AlwaysAllow from --authorization-mode and write every argument as --name=value (see more at https://kubescape.io/docs/controls/c-0118/)"

@@ -135,5 +135,13 @@
     "field_change_list": [
       "spec.containers.[0].command=[\"kube-scheduler\", \"--anonymous-auth=true\"]"
     ]
+  },
+  {
+    "name": "An argument consumed by another flag cannot be told from a flag and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-path\", \"--anonymous-auth=false\"]"
+    ]
   }
 ]

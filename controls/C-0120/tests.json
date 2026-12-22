@@ -73,6 +73,14 @@
     ]
   },
   {
+    "name": "A RBAC that another flag consumed as its value is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-path\", \"--authorization-mode=RBAC\", \"--authorization-mode=Node\"]"
+    ]
+  },
+  {
     "name": "A separate RBAC value is blocked, the form is not evaluated",
     "template": "pod-kube-apiserver.yaml",
     "expected": "fail",

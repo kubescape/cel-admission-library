@@ -12,9 +12,11 @@ Without a client certificate and key the API server cannot authenticate to the k
 * Pod
 
 ## What does this policy do:
-This policy finds the API server Pod and requires both `--kubelet-client-certificate` and `--kubelet-client-key` to be set, in `command` or `args`, to a non-empty value written as `--flag=value`. The Pod is denied when either is missing or empty, or when a flag is given as a separate argument (`--flag value`), which the policy cannot read.
+This policy finds the API server Pod and requires both `--kubelet-client-certificate` and `--kubelet-client-key` to be set, in `command` or `args`, to a non-empty value. The Pod is denied when either is missing or empty, or when an argument is not written as `--name=value`.
 
 The API server Pod is identified as in the Rego rule: a Pod in the `kube-system` namespace with one container whose first command word ends in `kube-apiserver`. Flags are read from `command` and `args` together, so the check covers kubeadm, which puts them in `command`, and RKE2 or k3s, which pass them through `args`.
+
+Flags are matched as `--name=value`. The policy does not know which flags take a value, so after `--audit-log-path` a value such as `--authorization-mode=Node` could be a real flag or the file name that pflag consumed. A Pod with any argument after the binary that is not written as `--name=value` is therefore denied, and the message says why.
 
 A static Pod is started by the kubelet without the API server, so this policy can only judge the mirror Pod that the kubelet creates in the API. It does not stop a static Pod from running. See [the migration inventory](/docs/rego-cel-migration.md).
 

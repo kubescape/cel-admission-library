@@ -31,10 +31,18 @@ spec:
       expression: >-
         object.spec.containers[0].command +
         (has(object.spec.containers[0].args) ? object.spec.containers[0].args : [])
+    # A flag written as "--name value" makes pflag take the next argument as the
+    # value, but which flags take a value is not known here. Without that, a
+    # value such as "--authorization-mode=Node" after "--audit-log-path" cannot be
+    # told from a real flag. So every argument after the binary has to be written
+    # as --name=value, and the policy denies a Pod that is not.
+    - name: unreadable
+      expression: >-
+        variables.flags.exists(a, a != object.spec.containers[0].command[0] && !a.matches('^--[^=]+='))
     - name: tokenAuthFile
       expression: >-
         variables.flags.filter(a, a == '--token-auth-file' || a.startsWith('--token-auth-file='))
   validations:
     - expression: >-
-        !(variables.tokenAuthFile.exists(a, a == '--token-auth-file') || (variables.tokenAuthFile.size() > 0 && variables.tokenAuthFile[variables.tokenAuthFile.size() - 1] != '--token-auth-file='))
+        !variables.unreadable && !(variables.tokenAuthFile.size() > 0 && variables.tokenAuthFile[variables.tokenAuthFile.size() - 1] != '--token-auth-file=')
       message: "The API server reads static token credentials; remove --token-auth-file (see more at https://kubescape.io/docs/controls/c-0114/)"

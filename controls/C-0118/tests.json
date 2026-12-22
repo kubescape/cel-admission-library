@@ -73,6 +73,14 @@
     ]
   },
   {
+    "name": "A safe configuration whose flag is consumed by another flag is blocked as unreadable",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-path\", \"--authorization-mode=AlwaysAllow\", \"--authorization-mode=Node,RBAC\"]"
+    ]
+  },
+  {
     "name": "A separate AlwaysAllow value is blocked",
     "template": "pod-kube-apiserver.yaml",
     "expected": "fail",

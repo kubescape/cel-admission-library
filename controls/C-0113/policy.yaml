@@ -31,6 +31,14 @@ spec:
       expression: >-
         object.spec.containers[0].command +
         (has(object.spec.containers[0].args) ? object.spec.containers[0].args : [])
+    # A flag written as "--name value" makes pflag take the next argument as the
+    # value, but which flags take a value is not known here, so a value such as
+    # "--anonymous-auth=false" after "--audit-log-path" cannot be told from a real
+    # flag. Every argument after the binary has to be written as --name=value (a
+    # bare --anonymous-auth is denied anyway, it means true).
+    - name: unreadable
+      expression: >-
+        variables.flags.exists(a, a != object.spec.containers[0].command[0] && !a.matches('^--[^=]+='))
     # Every occurrence of the flag. The last one wins, as pflag parses it.
     - name: anonymousAuth
       expression: >-
@@ -39,8 +47,9 @@ spec:
     # A bare --anonymous-auth means true, and so does every spelling that
     # strconv.ParseBool accepts as true. An absent flag fails: it defaults to true.
     - expression: >-
+        !variables.unreadable &&
         variables.anonymousAuth.size() > 0 &&
         !(variables.anonymousAuth[variables.anonymousAuth.size() - 1] in
           ['--anonymous-auth', '--anonymous-auth=1', '--anonymous-auth=t', '--anonymous-auth=T',
            '--anonymous-auth=true', '--anonymous-auth=TRUE', '--anonymous-auth=True'])
-      message: "The API server allows anonymous requests; set --anonymous-auth=false (see more at https://kubescape.io/docs/controls/c-0113/)"
+      message: "The API server allows anonymous requests; set --anonymous-auth=false and write every argument as --name=value (see more at https://kubescape.io/docs/controls/c-0113/)"

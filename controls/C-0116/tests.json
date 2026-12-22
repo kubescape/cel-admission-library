@@ -73,6 +73,14 @@
     ]
   },
   {
+    "name": "An argument consumed by another flag cannot be told from a flag and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-path\", \"--kubelet-client-certificate=/pki/c.crt\", \"--kubelet-client-key=/pki/c.key\"]"
+    ]
+  },
+  {
     "name": "A Pod outside kube-system is not the API server and is allowed",
     "template": "pod-kube-apiserver.yaml",
     "expected": "pass",

@@ -73,6 +73,14 @@
     ]
   },
   {
+    "name": "A Node that another flag consumed as its value is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-path\", \"--authorization-mode=Node\", \"--authorization-mode=RBAC\"]"
+    ]
+  },
+  {
     "name": "A separate Node value is blocked, the form is not evaluated",
     "template": "pod-kube-apiserver.yaml",
     "expected": "fail",
