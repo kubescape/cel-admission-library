@@ -128,5 +128,41 @@
     "field_change_list": [
       "spec.jobTemplate.spec.template.spec.containers.[0].image=nginx:1.27"
     ]
+  },
+  {
+    "name": "Pod with a tagged image is blocked when the configuration has empty settings",
+    "template": "pod.yaml",
+    "param_template": "empty-control-configuration.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].image=nginx:1.27"
+    ]
+  },
+  {
+    "name": "Pod with a digest is allowed when the configuration has empty settings",
+    "template": "pod.yaml",
+    "param_template": "empty-control-configuration.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].image=nginx@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ]
+  },
+  {
+    "name": "Pod with a tagged image is blocked when the configuration has no settings",
+    "template": "pod.yaml",
+    "param_template": "no-settings-control-configuration.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].image=nginx:1.27"
+    ]
+  },
+  {
+    "name": "Pod with a digest is allowed when the configuration has no settings",
+    "template": "pod.yaml",
+    "param_template": "no-settings-control-configuration.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].image=nginx@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ]
   }
 ]

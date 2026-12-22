@@ -1,0 +1,6 @@
+# A ControlConfiguration without a settings block. The schema does not require
+# one, so a policy that reads a setting has to cope with settings being absent.
+apiVersion: "kubescape.io/v1"
+kind: ControlConfiguration
+metadata:
+  name: placeholder

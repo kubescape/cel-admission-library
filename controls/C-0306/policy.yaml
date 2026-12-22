@@ -35,10 +35,11 @@ spec:
             : object.kind == 'CronJob'
               ? object.spec.jobTemplate.spec.template.spec.containers + (has(object.spec.jobTemplate.spec.template.spec.initContainers) ? object.spec.jobTemplate.spec.template.spec.initContainers : []) + (has(object.spec.jobTemplate.spec.template.spec.ephemeralContainers) ? object.spec.jobTemplate.spec.template.spec.ephemeralContainers : [])
               : []
-    # Configurations written before this setting existed do not have it.
+    # The configuration may have no settings at all, or none written before this
+    # setting existed.
     - name: exemptRepositories
       expression: >-
-        has(params.settings.imageDigestExemptRepositories) ? params.settings.imageDigestExemptRepositories : []
+        params != null && has(params.settings) && has(params.settings.imageDigestExemptRepositories) ? params.settings.imageDigestExemptRepositories : []
   validations:
     # sha256, sha512 and blake3 digests must have their exact length. Other
     # algorithms only need the OCI digest form. An exempt repository matches at
