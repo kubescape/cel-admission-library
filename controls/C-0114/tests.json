@@ -104,5 +104,13 @@
     "field_change_list": [
       "spec.containers.[0].command=[\"kube-apiserver\", \"--token_auth_file=/tokens.csv\"]"
     ]
+  },
+  {
+    "name": "A $(VAR) reference in the flag name is blocked, the kubelet expands it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--$(FLAG)=/etc/tokens.csv\"]"
+    ]
   }
 ]

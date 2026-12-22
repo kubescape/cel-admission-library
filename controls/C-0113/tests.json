@@ -167,5 +167,37 @@
     "field_change_list": [
       "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous_auth=true\"]"
     ]
+  },
+  {
+    "name": "A value that is not a boolean is blocked, only a false spelling passes",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=maybe\"]"
+    ]
+  },
+  {
+    "name": "An empty --anonymous-auth= is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=\"]"
+    ]
+  },
+  {
+    "name": "A $(VAR) reference is blocked, the kubelet can expand it to true",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=$(ANON)\"]"
+    ]
+  },
+  {
+    "name": "API server with --anonymous-auth=f is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=f\"]"
+    ]
   }
 ]

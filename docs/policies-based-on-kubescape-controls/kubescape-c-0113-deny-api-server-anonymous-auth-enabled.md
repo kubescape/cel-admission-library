@@ -12,11 +12,11 @@ With anonymous requests enabled, anyone who can reach the API server can send re
 * Pod
 
 ## What does this policy do:
-This policy finds the API server Pod and reads the effective value of `--anonymous-auth`, which is the last occurrence in `command` and `args`. The Pod is denied when the flag is missing, because it defaults to true, or when its value is true. A bare `--anonymous-auth` and every spelling that Go's `strconv.ParseBool` reads as true (`1`, `t`, `T`, `true`, `TRUE`, `True`) count as true.
+This policy finds the API server Pod and reads the effective value of `--anonymous-auth`, which is the last occurrence in `command` and `args`. The Pod is allowed only when the last value is one that Go's `strconv.ParseBool` reads as false (`0`, `f`, `F`, `false`, `FALSE`, `False`). It is denied when the flag is missing, because it defaults to true, or when its value is anything else. A bare `--anonymous-auth` and every spelling that Go's `strconv.ParseBool` reads as true (`1`, `t`, `T`, `true`, `TRUE`, `True`) count as true.
 
 The API server Pod is identified as in the Rego rule: a Pod in the `kube-system` namespace with one container whose first command word ends in `kube-apiserver`. Flags are read from `command` and `args` together, so the check covers kubeadm, which puts them in `command`, and RKE2 or k3s, which pass them through `args`.
 
-Flag names are matched with `_` read as `-`, as Kubernetes does, so `--anonymous_auth` is `--anonymous-auth`. Flags are matched as `--name=value`. The policy does not know which flags take a value, so after `--audit-log-path` a value such as `--anonymous-auth=false` could be a real flag or the file name that pflag consumed. A Pod with any argument after the binary that is not written as `--name=value` is therefore denied, and the message says why.
+Flag names are matched with `_` read as `-`, as Kubernetes does, so `--anonymous_auth` is `--anonymous-auth`. Flags are matched as `--name=value`. The policy does not know which flags take a value, so after `--audit-log-path` a value such as `--anonymous-auth=false` could be a real flag or the file name that pflag consumed. A Pod with any argument after the binary that is not written as `--name=value` is therefore denied, and the message says why. So is an argument with a `$(VAR)` reference, which the kubelet expands before the API server starts.
 
 A static Pod is started by the kubelet without the API server, so this policy can only judge the mirror Pod that the kubelet creates in the API. It does not stop a static Pod from running. See [the migration inventory](/docs/rego-cel-migration.md).
 

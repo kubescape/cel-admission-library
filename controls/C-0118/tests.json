@@ -193,5 +193,21 @@
     "field_change_list": [
       "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization_mode=Node,RBAC\"]"
     ]
+  },
+  {
+    "name": "A CSV-quoted AlwaysAllow is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=\\\"AlwaysAllow\\\"\", \"--authorization-mode=Node,RBAC\"]"
+    ]
+  },
+  {
+    "name": "A $(VAR) reference in --authorization-config is blocked, it can expand to an empty path",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-config=$(AUTHZ_CONFIG)\"]"
+    ]
   }
 ]

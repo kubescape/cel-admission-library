@@ -80,5 +80,13 @@
     "field_change_list": [
       "spec.containers.[0].command=[\"kube-apiserver\", \"--kubelet_certificate_authority=/pki/ca.crt\"]"
     ]
+  },
+  {
+    "name": "A $(VAR) reference in the value is blocked, it can expand to an empty value",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--kubelet-certificate-authority=$(CA)\"]"
+    ]
   }
 ]

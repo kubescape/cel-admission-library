@@ -128,5 +128,13 @@
     "field_change_list": [
       "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=Node\", \"--authorization_mode=RBAC\"]"
     ]
+  },
+  {
+    "name": "A CSV-quoted mode list is blocked, it is not parsed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=\\\"Node,RBAC\\\"\"]"
+    ]
   }
 ]

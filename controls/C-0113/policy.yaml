@@ -37,10 +37,13 @@ spec:
     # flag. Every argument after the binary has to be written as --name=value (a
     # bare --anonymous-auth is denied anyway, it means true). The binary is the one
     # argument allowed to not match, counted by position: the number of arguments
-    # that do not match has to be exactly one.
+    # that do not match has to be exactly one. The kubelet expands $(VAR) in
+    # command and args before it starts the API server, so an argument with one
+    # has a value the policy cannot see, and it is denied too.
     - name: unreadable
       expression: >-
-        variables.flags.filter(a, !a.matches('^--[^=]+=')).size() != (object.spec.containers[0].command[0].matches('^--[^=]+=') ? 0 : 1)
+        variables.flags.filter(a, !a.matches('^--[^=]+=')).size() != (object.spec.containers[0].command[0].matches('^--[^=]+=') ? 0 : 1) ||
+        variables.flags.exists(a, a.contains('$('))
     # Every occurrence of the flag. The last one wins, as pflag parses it.
     - name: anonymousAuth
       expression: >-
@@ -48,11 +51,12 @@ spec:
   validations:
     - expression: >-
         !variables.unreadable
-      message: "The API server arguments cannot be read; write every argument after the binary as --name=value (see more at https://kubescape.io/docs/controls/c-0113/)"
-    # A bare --anonymous-auth means true, and so does every spelling that
-    # strconv.ParseBool accepts as true. An absent flag fails: it defaults to true.
+      message: "The API server arguments cannot be read; write every argument after the binary as --name=value, without $(VAR) references (see more at https://kubescape.io/docs/controls/c-0113/)"
+    # Only a last value that strconv.ParseBool reads as false passes. A bare
+    # --anonymous-auth means true, an absent flag defaults to true, and any other
+    # value is not a value the API server accepts as false.
     - expression: >-
         variables.unreadable ||
         (variables.anonymousAuth.size() > 0 &&
-        !variables.anonymousAuth[variables.anonymousAuth.size() - 1].matches('^--anonymous[-_]auth(=(1|t|T|true|TRUE|True))?$'))
+        variables.anonymousAuth[variables.anonymousAuth.size() - 1].matches('^--anonymous[-_]auth=(0|f|F|false|FALSE|False)$'))
       message: "The API server allows anonymous requests; set --anonymous-auth=false (see more at https://kubescape.io/docs/controls/c-0113/)"

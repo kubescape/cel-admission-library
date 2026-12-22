@@ -104,5 +104,13 @@
     "field_change_list": [
       "spec.containers.[0].command=[\"kube-apiserver\", \"--kubelet_client_certificate=/pki/c.crt\", \"--kubelet_client_key=/pki/c.key\"]"
     ]
+  },
+  {
+    "name": "A $(VAR) reference in a value is blocked, it can expand to an empty value",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--kubelet-client-certificate=$(CERT)\", \"--kubelet-client-key=/pki/c.key\"]"
+    ]
   }
 ]

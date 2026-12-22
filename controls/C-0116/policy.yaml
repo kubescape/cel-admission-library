@@ -38,9 +38,14 @@ spec:
     # as --name=value, and the policy denies a Pod that is not. The binary is the
     # one argument allowed to not match, counted by position: the number of
     # arguments that do not match has to be exactly one.
+    # The kubelet expands $(VAR) in command and args before it starts the API
+    # server, so an argument with one has a value the policy cannot see. A quote
+    # in --authorization-mode is read as CSV by pflag ("AlwaysAllow" is
+    # AlwaysAllow), which the mode match does not parse. Both are denied.
     - name: unreadable
       expression: >-
-        variables.flags.filter(a, !a.matches('^--[^=]+=')).size() != (object.spec.containers[0].command[0].matches('^--[^=]+=') ? 0 : 1)
+        variables.flags.filter(a, !a.matches('^--[^=]+=')).size() != (object.spec.containers[0].command[0].matches('^--[^=]+=') ? 0 : 1) ||
+        variables.flags.exists(a, a.contains('$(') || a.matches('^--authorization[-_]mode=.*"'))
     - name: kubeletClientCert
       expression: >-
         variables.flags.filter(a, a.matches('^--kubelet[-_]client[-_]certificate(=|$)'))
@@ -50,7 +55,7 @@ spec:
   validations:
     - expression: >-
         !variables.unreadable
-      message: "The API server arguments cannot be read; write every argument after the binary as --name=value (see more at https://kubescape.io/docs/controls/c-0116/)"
+      message: "The API server arguments cannot be read; write every argument after the binary as --name=value, without $(VAR) references (see more at https://kubescape.io/docs/controls/c-0116/)"
     - expression: >-
         variables.unreadable || ((variables.kubeletClientCert.size() > 0 && !variables.kubeletClientCert[variables.kubeletClientCert.size() - 1].matches('^--[^=]+=$')) && (variables.kubeletClientKey.size() > 0 && !variables.kubeletClientKey[variables.kubeletClientKey.size() - 1].matches('^--[^=]+=$')))
       message: "The API server does not use a client certificate for the kubelets; set --kubelet-client-certificate=<file> and --kubelet-client-key=<file> (see more at https://kubescape.io/docs/controls/c-0116/)"
