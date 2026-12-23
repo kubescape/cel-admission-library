@@ -1,0 +1,148 @@
+[
+  {
+    "name": "API server with RBAC is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=RBAC\"]"
+    ]
+  },
+  {
+    "name": "API server with RBAC in a list is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=Node,RBAC\"]"
+    ]
+  },
+  {
+    "name": "API server with RBAC in args is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\"]",
+      "spec.containers.[0].args=[\"--authorization-mode=Node,RBAC\"]"
+    ]
+  },
+  {
+    "name": "API server without RBAC is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=Node\"]"
+    ]
+  },
+  {
+    "name": "API server without the flag is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=false\"]"
+    ]
+  },
+  {
+    "name": "A mode that only contains the name is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=NotRBAC\"]"
+    ]
+  },
+  {
+    "name": "The modes of repeated flags add up: RBAC then Node is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=RBAC\", \"--authorization-mode=Node\"]"
+    ]
+  },
+  {
+    "name": "The modes of repeated flags add up: Node then RBAC is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=Node\", \"--authorization-mode=RBAC\"]"
+    ]
+  },
+  {
+    "name": "Repeated flags without RBAC are blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=Node\", \"--authorization-mode=AlwaysAllow\"]"
+    ]
+  },
+  {
+    "name": "A RBAC that another flag consumed as its value is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-path\", \"--authorization-mode=RBAC\", \"--authorization-mode=Node\"]"
+    ]
+  },
+  {
+    "name": "A separate RBAC value is blocked, the form is not evaluated",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode\", \"RBAC\"]"
+    ]
+  },
+  {
+    "name": "A separate value of other modes is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode\", \"Node\"]"
+    ]
+  },
+  {
+    "name": "A Pod outside kube-system is not the API server and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=false\"]",
+      "metadata.namespace=default"
+    ]
+  },
+  {
+    "name": "The binary repeated as an argument is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"kube-apiserver\", \"--authorization-mode=RBAC\"]"
+    ]
+  },
+  {
+    "name": "The flag name with underscores is the same flag: RBAC is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization_mode=Node,RBAC\"]"
+    ]
+  },
+  {
+    "name": "The flag name with underscores accumulates with the dashed one",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=Node\", \"--authorization_mode=RBAC\"]"
+    ]
+  },
+  {
+    "name": "A CSV-quoted mode list is blocked, it is not parsed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=\\\"Node,RBAC\\\"\"]"
+    ]
+  },
+  {
+    "name": "A CSV-quoted RBAC inside a mixed list is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=Node,\\\"RBAC\\\"\"]"
+    ]
+  }
+]

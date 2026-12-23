@@ -1,0 +1,221 @@
+[
+  {
+    "name": "API server with Node,RBAC is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=Node,RBAC\"]"
+    ]
+  },
+  {
+    "name": "API server with only AlwaysAllow is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=AlwaysAllow\"]"
+    ]
+  },
+  {
+    "name": "API server with AlwaysAllow in a list is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=Node,AlwaysAllow,RBAC\"]"
+    ]
+  },
+  {
+    "name": "API server with AlwaysAllow in args is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\"]",
+      "spec.containers.[0].args=[\"--authorization-mode=AlwaysAllow\"]"
+    ]
+  },
+  {
+    "name": "A mode that only contains the name is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=NotAlwaysAllowed\"]"
+    ]
+  },
+  {
+    "name": "API server without the flag defaults to AlwaysAllow and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=false\"]"
+    ]
+  },
+  {
+    "name": "An empty --authorization-mode= sets no mode and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=\"]"
+    ]
+  },
+  {
+    "name": "API server without the flag but with --authorization-config is allowed, the file is not judged",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-config=/etc/kubernetes/authorization.yaml\"]"
+    ]
+  },
+  {
+    "name": "The same in args is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\"]",
+      "spec.containers.[0].args=[\"--authorization-config=/etc/kubernetes/authorization.yaml\"]"
+    ]
+  },
+  {
+    "name": "The flag name with underscores is the same flag and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization_config=/etc/kubernetes/authorization.yaml\"]"
+    ]
+  },
+  {
+    "name": "An empty --authorization-config= does not set a file and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-config=\"]"
+    ]
+  },
+  {
+    "name": "The last occurrence of --authorization-config wins: an empty value after a file is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-config=/etc/a.yaml\", \"--authorization-config=\"]"
+    ]
+  },
+  {
+    "name": "--authorization-config does not excuse AlwaysAllow in --authorization-mode",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-config=/etc/a.yaml\", \"--authorization-mode=AlwaysAllow\"]"
+    ]
+  },
+  {
+    "name": "--authorization-config with a mode without AlwaysAllow is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-config=/etc/a.yaml\", \"--authorization-mode=Node,RBAC\"]"
+    ]
+  },
+  {
+    "name": "The modes of repeated flags add up: AlwaysAllow then RBAC is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=AlwaysAllow\", \"--authorization-mode=RBAC\"]"
+    ]
+  },
+  {
+    "name": "The modes of repeated flags add up: Node,RBAC then AlwaysAllow is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=Node,RBAC\", \"--authorization-mode=AlwaysAllow\"]"
+    ]
+  },
+  {
+    "name": "Repeated flags without AlwaysAllow are allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=Node\", \"--authorization-mode=RBAC\"]"
+    ]
+  },
+  {
+    "name": "A safe configuration whose flag is consumed by another flag is blocked as unreadable",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-path\", \"--authorization-mode=AlwaysAllow\", \"--authorization-mode=Node,RBAC\"]"
+    ]
+  },
+  {
+    "name": "A separate AlwaysAllow value is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode\", \"AlwaysAllow\"]"
+    ]
+  },
+  {
+    "name": "A separate Node,RBAC value is blocked, the form is not evaluated",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode\", \"Node,RBAC\"]"
+    ]
+  },
+  {
+    "name": "A Pod outside kube-system is not the API server and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=AlwaysAllow\"]",
+      "metadata.namespace=default"
+    ]
+  },
+  {
+    "name": "The binary repeated as an argument is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"kube-apiserver\", \"--authorization-mode=Node,RBAC\"]"
+    ]
+  },
+  {
+    "name": "The flag name with underscores counts: Node,RBAC then AlwaysAllow is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=Node,RBAC\", \"--authorization_mode=AlwaysAllow\"]"
+    ]
+  },
+  {
+    "name": "The flag name with underscores is allowed when it lists safe modes",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization_mode=Node,RBAC\"]"
+    ]
+  },
+  {
+    "name": "A CSV-quoted AlwaysAllow is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=\\\"AlwaysAllow\\\"\", \"--authorization-mode=Node,RBAC\"]"
+    ]
+  },
+  {
+    "name": "A CSV-quoted AlwaysAllow inside a mixed list is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=Node,\\\"AlwaysAllow\\\"\"]"
+    ]
+  },
+  {
+    "name": "A $(VAR) reference in --authorization-config is blocked, it can expand to an empty path",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-config=$(AUTHZ_CONFIG)\"]"
+    ]
+  }
+]
