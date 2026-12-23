@@ -26,7 +26,7 @@ spec:
         object.spec.containers[0].command[0].endsWith('kube-apiserver')
   variables:
     # The flags of the container: command and args together, because kubeadm
-    # puts them in command while RKE2 and k3s pass them through args.
+    # puts them in command while RKE2 passes them through args.
     - name: flags
       expression: >-
         object.spec.containers[0].command +
