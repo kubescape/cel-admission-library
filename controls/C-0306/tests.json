@@ -1,0 +1,168 @@
+[
+  {
+    "name": "Pod with a tagged image is blocked",
+    "template": "pod.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].image=nginx:1.27"
+    ]
+  },
+  {
+    "name": "Pod with an untagged image is blocked",
+    "template": "pod.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].image=nginx"
+    ]
+  },
+  {
+    "name": "Pod with a sha256 digest is allowed",
+    "template": "pod.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].image=nginx@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ]
+  },
+  {
+    "name": "Pod with a tag and a sha256 digest is allowed",
+    "template": "pod.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].image=nginx:1.27@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ]
+  },
+  {
+    "name": "Pod with a sha512 digest is allowed",
+    "template": "pod.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].image=nginx@sha512:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ]
+  },
+  {
+    "name": "Pod with a blake3 digest is allowed",
+    "template": "pod.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].image=nginx@blake3:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ]
+  },
+  {
+    "name": "Pod with another algorithm in digest form is allowed",
+    "template": "pod.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].image=nginx@multihash+base58:QmRZxt2b1FVZPNqd8hsiykDL3TdBDeTSPX9Kv46HmX4Gx8"
+    ]
+  },
+  {
+    "name": "Pod with a short sha256 digest is blocked",
+    "template": "pod.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].image=nginx@sha256:abc123"
+    ]
+  },
+  {
+    "name": "Pod with an uppercase sha256 digest is blocked",
+    "template": "pod.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].image=nginx@sha256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    ]
+  },
+  {
+    "name": "Pod with a short blake3 digest is blocked",
+    "template": "pod.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].image=nginx@blake3:abc123"
+    ]
+  },
+  {
+    "name": "Pod with an exempt repository is allowed",
+    "template": "pod.yaml",
+    "param_template": "image-digest-exempt-configuration.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].image=internal-registry/app:1.0"
+    ]
+  },
+  {
+    "name": "Pod with a repository that only shares the exempt prefix is blocked",
+    "template": "pod.yaml",
+    "param_template": "image-digest-exempt-configuration.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].image=internal-registry-attacker/app:1.0"
+    ]
+  },
+  {
+    "name": "Pod with a tagged init container is blocked",
+    "template": "pod-with-init-container.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].image=nginx@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ]
+  },
+  {
+    "name": "Deployment with a tagged image is blocked",
+    "template": "deployment.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.template.spec.containers.[0].image=nginx:1.27"
+    ]
+  },
+  {
+    "name": "Deployment with a sha256 digest is allowed",
+    "template": "deployment.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.template.spec.containers.[0].image=nginx@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ]
+  },
+  {
+    "name": "CronJob with a tagged image is blocked",
+    "template": "cronjob.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.jobTemplate.spec.template.spec.containers.[0].image=nginx:1.27"
+    ]
+  },
+  {
+    "name": "Pod with a tagged image is blocked when the configuration has empty settings",
+    "template": "pod.yaml",
+    "param_template": "empty-control-configuration.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].image=nginx:1.27"
+    ]
+  },
+  {
+    "name": "Pod with a digest is allowed when the configuration has empty settings",
+    "template": "pod.yaml",
+    "param_template": "empty-control-configuration.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].image=nginx@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ]
+  },
+  {
+    "name": "Pod with a tagged image is blocked when the configuration has no settings",
+    "template": "pod.yaml",
+    "param_template": "no-settings-control-configuration.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].image=nginx:1.27"
+    ]
+  },
+  {
+    "name": "Pod with a digest is allowed when the configuration has no settings",
+    "template": "pod.yaml",
+    "param_template": "no-settings-control-configuration.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].image=nginx@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ]
+  }
+]
