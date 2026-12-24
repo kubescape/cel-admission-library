@@ -169,6 +169,63 @@
     ]
   },
   {
+    "name": "A line feed after AlwaysAdmit is blocked, pflag drops it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=AlwaysAdmit\\n\"]"
+    ]
+  },
+  {
+    "name": "A CRLF after AlwaysAdmit is blocked, pflag drops it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=AlwaysAdmit\\r\\n\"]"
+    ]
+  },
+  {
+    "name": "A carriage return after AlwaysAdmit is blocked, pflag drops it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=AlwaysAdmit\\r\"]"
+    ]
+  },
+  {
+    "name": "A line feed after the list is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=NodeRestriction,AlwaysAdmit\\n\"]"
+    ]
+  },
+  {
+    "name": "A line feed before AlwaysAdmit is blocked, pflag drops it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=\\nAlwaysAdmit\"]"
+    ]
+  },
+  {
+    "name": "Text after a line feed is blocked, pflag ignores it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=NodeRestriction\\nAlwaysAdmit\"]"
+    ]
+  },
+  {
+    "name": "A line feed in args is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\"]",
+      "spec.containers.[0].args=[\"--enable-admission-plugins=AlwaysAdmit\\n\"]"
+    ]
+  },
+  {
     "name": "The binary repeated as an argument is blocked",
     "template": "pod-kube-apiserver.yaml",
     "expected": "fail",

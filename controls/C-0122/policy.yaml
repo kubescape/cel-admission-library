@@ -39,13 +39,15 @@ spec:
     # that is not. The binary is the one argument allowed to not match, counted
     # by position: the number of arguments that do not match has to be exactly one.
     # The kubelet expands $(VAR) in command and args before it starts the API
-    # server, so an argument with one has a value the policy cannot see. A quote
-    # in a plugin list is read as CSV by pflag ("NodeRestriction" is
-    # NodeRestriction), which the plugin match does not parse. Both are denied.
+    # server, so an argument with one has a value the policy cannot see. A plugin list
+    # is read as CSV by pflag: a quote ("NodeRestriction" is NodeRestriction) is
+    # removed, a line break at the start or end is dropped, and everything after a
+    # line break inside the value is ignored. The plugin match parses none of
+    # that, so a list with a quote or a line break is denied as well.
     - name: unreadable
       expression: >-
         variables.flags.filter(a, !a.matches('^--[^=]+=')).size() != (object.spec.containers[0].command[0].matches('^--[^=]+=') ? 0 : 1) ||
-        variables.flags.exists(a, a.contains('$(') || a.matches('^--(enable|disable)[-_]admission[-_]plugins=.*"'))
+        variables.flags.exists(a, a.contains('$(') || a.matches('^--(enable|disable)[-_]admission[-_]plugins=.*"') || a.matches('(?s)^--(enable|disable)[-_]admission[-_]plugins=.*[\r\n]'))
     - name: enabled
       expression: >-
         variables.flags.filter(a, a.matches('^--enable[-_]admission[-_]plugins='))
@@ -55,4 +57,4 @@ spec:
       message: "The API server arguments cannot be read; write every argument after the binary as --name=value, without $(VAR) references (see more at https://kubescape.io/docs/controls/c-0122/)"
     - expression: >-
         variables.unreadable || !variables.enabled.exists(a, a.matches('^--enable[-_]admission[-_]plugins=(.*,)?AlwaysAdmit(,.*)?$'))
-      message: "The API server admits every request; remove AlwaysAdmit from --enable-admission-plugins (see more at https://kubescape.io/docs/controls/c-0122/)"
+      message: "The API server enables the deprecated AlwaysAdmit admission plugin; remove AlwaysAdmit from --enable-admission-plugins (see more at https://kubescape.io/docs/controls/c-0122/)"

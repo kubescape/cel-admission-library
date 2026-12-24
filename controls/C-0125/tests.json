@@ -169,6 +169,63 @@
     ]
   },
   {
+    "name": "A line feed after ServiceAccount is blocked, pflag drops it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--disable-admission-plugins=ServiceAccount\\n\"]"
+    ]
+  },
+  {
+    "name": "A CRLF after ServiceAccount is blocked, pflag drops it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--disable-admission-plugins=ServiceAccount\\r\\n\"]"
+    ]
+  },
+  {
+    "name": "A carriage return after ServiceAccount is blocked, pflag drops it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--disable-admission-plugins=ServiceAccount\\r\"]"
+    ]
+  },
+  {
+    "name": "A line feed after the list is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--disable-admission-plugins=Other,ServiceAccount\\n\"]"
+    ]
+  },
+  {
+    "name": "A line feed before ServiceAccount is blocked, pflag drops it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--disable-admission-plugins=\\nServiceAccount\"]"
+    ]
+  },
+  {
+    "name": "Text after a line feed is blocked, pflag ignores it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--disable-admission-plugins=Other\\nServiceAccount\"]"
+    ]
+  },
+  {
+    "name": "A line feed in args is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\"]",
+      "spec.containers.[0].args=[\"--disable-admission-plugins=ServiceAccount\\n\"]"
+    ]
+  },
+  {
     "name": "The binary repeated as an argument is blocked",
     "template": "pod-kube-apiserver.yaml",
     "expected": "fail",

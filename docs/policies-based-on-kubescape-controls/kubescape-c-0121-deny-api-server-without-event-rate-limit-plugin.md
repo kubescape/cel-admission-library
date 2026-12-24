@@ -1,7 +1,7 @@
 # Kubescape C-0121: Ensure that the admission control plugin EventRateLimit is set
 
 ## Why this policy is required:
-Without the EventRateLimit admission plugin the API server accepts requests at any rate, which can be used to overload it.
+The EventRateLimit admission plugin limits the rate of Event create and update requests. Without it a client can flood the API server with Events.
 
 ## Severity Level: Medium
 
@@ -16,7 +16,7 @@ This policy finds the API server Pod and requires `EventRateLimit` in `--enable-
 
 The API server Pod is identified as in the Rego rule: a Pod in the `kube-system` namespace with one container whose first command word ends in `kube-apiserver`. Flags are read from `command` and `args` together because kubeadm puts them in `command` and RKE2 puts them in `args`. That only decides where the flags are read from: the policy still judges only a Pod that matches the rule above. K3s is not covered, because it runs the API server inside the `k3s server` process, so there is no API server Pod for this policy to see.
 
-Flag names are matched with `_` read as `-`, as Kubernetes does. Flags are matched as `--name=value`. The policy does not know which flags take a value, so after `--audit-log-path` a value such as `--enable-admission-plugins=NodeRestriction` could be a real flag or the file name that pflag consumed. A Pod with any argument after the binary that is not written as `--name=value` is therefore denied, and the message says why. So is an argument with a `$(VAR)` reference, which the kubelet expands before the API server starts, and a quoted plugin list, which pflag reads as CSV.
+Flag names are matched with `_` read as `-`, as Kubernetes does. Flags are matched as `--name=value`. The policy does not know which flags take a value, so after `--audit-log-path` a value such as `--enable-admission-plugins=NodeRestriction` could be a real flag or the file name that pflag consumed. A Pod with any argument after the binary that is not written as `--name=value` is therefore denied, and the message says why. So is an argument with a `$(VAR)` reference, which the kubelet expands before the API server starts, and a plugin list with a quote or a line break, which pflag reads as CSV.
 
 A static Pod is started by the kubelet without the API server, so this policy can only judge the mirror Pod that the kubelet creates in the API. It does not stop a static Pod from running. See [the migration inventory](/docs/rego-cel-migration.md).
 

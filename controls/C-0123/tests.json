@@ -169,6 +169,63 @@
     ]
   },
   {
+    "name": "A line feed after AlwaysPullImages is blocked, pflag drops it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=AlwaysPullImages\\n\"]"
+    ]
+  },
+  {
+    "name": "A CRLF after AlwaysPullImages is blocked, pflag drops it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=AlwaysPullImages\\r\\n\"]"
+    ]
+  },
+  {
+    "name": "A carriage return after AlwaysPullImages is blocked, pflag drops it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=AlwaysPullImages\\r\"]"
+    ]
+  },
+  {
+    "name": "A line feed after the list is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=NodeRestriction,AlwaysPullImages\\n\"]"
+    ]
+  },
+  {
+    "name": "A line feed before AlwaysPullImages is blocked, pflag drops it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=\\nAlwaysPullImages\"]"
+    ]
+  },
+  {
+    "name": "Text after a line feed is blocked, pflag ignores it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=NodeRestriction\\nAlwaysPullImages\"]"
+    ]
+  },
+  {
+    "name": "A line feed in args is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\"]",
+      "spec.containers.[0].args=[\"--enable-admission-plugins=AlwaysPullImages\\n\"]"
+    ]
+  },
+  {
     "name": "The binary repeated as an argument is blocked",
     "template": "pod-kube-apiserver.yaml",
     "expected": "fail",

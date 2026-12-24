@@ -169,6 +169,63 @@
     ]
   },
   {
+    "name": "A line feed after NamespaceLifecycle is blocked, pflag drops it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--disable-admission-plugins=NamespaceLifecycle\\n\"]"
+    ]
+  },
+  {
+    "name": "A CRLF after NamespaceLifecycle is blocked, pflag drops it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--disable-admission-plugins=NamespaceLifecycle\\r\\n\"]"
+    ]
+  },
+  {
+    "name": "A carriage return after NamespaceLifecycle is blocked, pflag drops it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--disable-admission-plugins=NamespaceLifecycle\\r\"]"
+    ]
+  },
+  {
+    "name": "A line feed after the list is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--disable-admission-plugins=Other,NamespaceLifecycle\\n\"]"
+    ]
+  },
+  {
+    "name": "A line feed before NamespaceLifecycle is blocked, pflag drops it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--disable-admission-plugins=\\nNamespaceLifecycle\"]"
+    ]
+  },
+  {
+    "name": "Text after a line feed is blocked, pflag ignores it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--disable-admission-plugins=Other\\nNamespaceLifecycle\"]"
+    ]
+  },
+  {
+    "name": "A line feed in args is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\"]",
+      "spec.containers.[0].args=[\"--disable-admission-plugins=NamespaceLifecycle\\n\"]"
+    ]
+  },
+  {
     "name": "The binary repeated as an argument is blocked",
     "template": "pod-kube-apiserver.yaml",
     "expected": "fail",
