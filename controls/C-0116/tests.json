@@ -1,0 +1,116 @@
+[
+  {
+    "name": "API server with both flags is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--kubelet-client-certificate=/pki/apiserver-kubelet-client.crt\", \"--kubelet-client-key=/pki/apiserver-kubelet-client.key\"]"
+    ]
+  },
+  {
+    "name": "API server with both flags in args is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\"]",
+      "spec.containers.[0].args=[\"--kubelet-client-certificate=/pki/c.crt\", \"--kubelet-client-key=/pki/c.key\"]"
+    ]
+  },
+  {
+    "name": "API server with only the certificate is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--kubelet-client-certificate=/pki/c.crt\"]"
+    ]
+  },
+  {
+    "name": "API server with only the key is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--kubelet-client-key=/pki/c.key\"]"
+    ]
+  },
+  {
+    "name": "API server with neither flag is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=false\"]"
+    ]
+  },
+  {
+    "name": "API server with an empty certificate value is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--kubelet-client-certificate=\", \"--kubelet-client-key=/pki/c.key\"]"
+    ]
+  },
+  {
+    "name": "API server with a separate empty certificate value is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--kubelet-client-certificate\", \"\", \"--kubelet-client-key=/pki/c.key\"]"
+    ]
+  },
+  {
+    "name": "API server with a separate empty key value is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--kubelet-client-certificate=/pki/c.crt\", \"--kubelet-client-key\", \"\"]"
+    ]
+  },
+  {
+    "name": "API server with separate non-empty values is blocked, the form is not evaluated",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--kubelet-client-certificate\", \"/pki/c.crt\", \"--kubelet-client-key\", \"/pki/c.key\"]"
+    ]
+  },
+  {
+    "name": "An argument consumed by another flag cannot be told from a flag and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-path\", \"--kubelet-client-certificate=/pki/c.crt\", \"--kubelet-client-key=/pki/c.key\"]"
+    ]
+  },
+  {
+    "name": "A Pod outside kube-system is not the API server and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\"]",
+      "metadata.namespace=default"
+    ]
+  },
+  {
+    "name": "The binary repeated as an argument is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"kube-apiserver\", \"--kubelet-client-certificate=/pki/c.crt\", \"--kubelet-client-key=/pki/c.key\"]"
+    ]
+  },
+  {
+    "name": "Flag names with underscores are the same flags and are allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--kubelet_client_certificate=/pki/c.crt\", \"--kubelet_client_key=/pki/c.key\"]"
+    ]
+  },
+  {
+    "name": "A $(VAR) reference in a value is blocked, it can expand to an empty value",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--kubelet-client-certificate=$(CERT)\", \"--kubelet-client-key=/pki/c.key\"]"
+    ]
+  }
+]
