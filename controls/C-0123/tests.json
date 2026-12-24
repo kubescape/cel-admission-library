@@ -1,0 +1,196 @@
+[
+  {
+    "name": "No plugin flag at all: the plugin is not enabled",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=false\"]"
+    ]
+  },
+  {
+    "name": "--enable-admission-plugins with AlwaysPullImages alone",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=AlwaysPullImages\"]"
+    ]
+  },
+  {
+    "name": "AlwaysPullImages in a list",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=NodeRestriction,AlwaysPullImages\"]"
+    ]
+  },
+  {
+    "name": "AlwaysPullImages first in a list",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=AlwaysPullImages,NodeRestriction\"]"
+    ]
+  },
+  {
+    "name": "AlwaysPullImages in args",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\"]",
+      "spec.containers.[0].args=[\"--enable-admission-plugins=AlwaysPullImages\"]"
+    ]
+  },
+  {
+    "name": "--enable-admission-plugins without AlwaysPullImages",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=NodeRestriction\"]"
+    ]
+  },
+  {
+    "name": "A plugin whose name only starts with AlwaysPullImages",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=AlwaysPullImagesX\"]"
+    ]
+  },
+  {
+    "name": "A plugin whose name only ends with AlwaysPullImages",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=NotAlwaysPullImages\"]"
+    ]
+  },
+  {
+    "name": "Plugin names are case sensitive: alwayspullimages is not AlwaysPullImages",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=alwayspullimages\"]"
+    ]
+  },
+  {
+    "name": "The plugins of repeated flags add up: AlwaysPullImages then NodeRestriction",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=AlwaysPullImages\", \"--enable-admission-plugins=NodeRestriction\"]"
+    ]
+  },
+  {
+    "name": "The plugins of repeated flags add up: NodeRestriction then AlwaysPullImages",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=NodeRestriction\", \"--enable-admission-plugins=AlwaysPullImages\"]"
+    ]
+  },
+  {
+    "name": "Repeated flags without AlwaysPullImages",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=NodeRestriction\", \"--enable-admission-plugins=Other\"]"
+    ]
+  },
+  {
+    "name": "The flag name with underscores is the same flag",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable_admission_plugins=AlwaysPullImages\"]"
+    ]
+  },
+  {
+    "name": "A flag that only starts with the same name is another flag",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins-extra=AlwaysPullImages\"]"
+    ]
+  },
+  {
+    "name": "An empty --enable-admission-plugins= lists no plugin",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=\"]"
+    ]
+  },
+  {
+    "name": "A trailing comma still lists AlwaysPullImages",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=AlwaysPullImages,\"]"
+    ]
+  },
+  {
+    "name": "A separate value is not evaluated and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins\", \"AlwaysPullImages\"]"
+    ]
+  },
+  {
+    "name": "A AlwaysPullImages that another flag consumed as its value is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-path\", \"--enable-admission-plugins=AlwaysPullImages\"]"
+    ]
+  },
+  {
+    "name": "A CSV-quoted list is blocked, it is not parsed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=\\\"NodeRestriction,AlwaysPullImages\\\"\"]"
+    ]
+  },
+  {
+    "name": "A CSV-quoted AlwaysPullImages inside a mixed list is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=NodeRestriction,\\\"AlwaysPullImages\\\"\"]"
+    ]
+  },
+  {
+    "name": "A $(VAR) reference in the flag is blocked, the kubelet expands it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=$(PLUGINS)\"]"
+    ]
+  },
+  {
+    "name": "The binary repeated as an argument is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"kube-apiserver\", \"--enable-admission-plugins=AlwaysPullImages\"]"
+    ]
+  },
+  {
+    "name": "A Pod outside kube-system is not the API server and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=false\"]",
+      "metadata.namespace=default"
+    ]
+  },
+  {
+    "name": "AlwaysPullImages in --disable-admission-plugins does not enable it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--disable-admission-plugins=AlwaysPullImages\"]"
+    ]
+  }
+]

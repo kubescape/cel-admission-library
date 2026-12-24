@@ -1,0 +1,196 @@
+[
+  {
+    "name": "No plugin flag at all: the plugin is on by default",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=false\"]"
+    ]
+  },
+  {
+    "name": "--disable-admission-plugins with ServiceAccount alone",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--disable-admission-plugins=ServiceAccount\"]"
+    ]
+  },
+  {
+    "name": "ServiceAccount in a list",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--disable-admission-plugins=Other,ServiceAccount\"]"
+    ]
+  },
+  {
+    "name": "ServiceAccount first in a list",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--disable-admission-plugins=ServiceAccount,Other\"]"
+    ]
+  },
+  {
+    "name": "ServiceAccount in args",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\"]",
+      "spec.containers.[0].args=[\"--disable-admission-plugins=ServiceAccount\"]"
+    ]
+  },
+  {
+    "name": "--disable-admission-plugins without ServiceAccount",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--disable-admission-plugins=Other\"]"
+    ]
+  },
+  {
+    "name": "A plugin whose name only starts with ServiceAccount",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--disable-admission-plugins=ServiceAccountX\"]"
+    ]
+  },
+  {
+    "name": "A plugin whose name only ends with ServiceAccount",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--disable-admission-plugins=NotServiceAccount\"]"
+    ]
+  },
+  {
+    "name": "Plugin names are case sensitive: serviceaccount is not ServiceAccount",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--disable-admission-plugins=serviceaccount\"]"
+    ]
+  },
+  {
+    "name": "The plugins of repeated flags add up: ServiceAccount then Other",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--disable-admission-plugins=ServiceAccount\", \"--disable-admission-plugins=Other\"]"
+    ]
+  },
+  {
+    "name": "The plugins of repeated flags add up: Other then ServiceAccount",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--disable-admission-plugins=Other\", \"--disable-admission-plugins=ServiceAccount\"]"
+    ]
+  },
+  {
+    "name": "Repeated flags without ServiceAccount",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--disable-admission-plugins=Other\", \"--disable-admission-plugins=Other\"]"
+    ]
+  },
+  {
+    "name": "The flag name with underscores is the same flag",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--disable_admission_plugins=ServiceAccount\"]"
+    ]
+  },
+  {
+    "name": "A flag that only starts with the same name is another flag",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--disable-admission-plugins-extra=ServiceAccount\"]"
+    ]
+  },
+  {
+    "name": "An empty --disable-admission-plugins= lists no plugin",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--disable-admission-plugins=\"]"
+    ]
+  },
+  {
+    "name": "A trailing comma still lists ServiceAccount",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--disable-admission-plugins=ServiceAccount,\"]"
+    ]
+  },
+  {
+    "name": "A separate value is not evaluated and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--disable-admission-plugins\", \"ServiceAccount\"]"
+    ]
+  },
+  {
+    "name": "A ServiceAccount that another flag consumed as its value is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-path\", \"--disable-admission-plugins=ServiceAccount\"]"
+    ]
+  },
+  {
+    "name": "A CSV-quoted list is blocked, it is not parsed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--disable-admission-plugins=\\\"Other,ServiceAccount\\\"\"]"
+    ]
+  },
+  {
+    "name": "A CSV-quoted ServiceAccount inside a mixed list is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--disable-admission-plugins=Other,\\\"ServiceAccount\\\"\"]"
+    ]
+  },
+  {
+    "name": "A $(VAR) reference in the flag is blocked, the kubelet expands it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--disable-admission-plugins=$(PLUGINS)\"]"
+    ]
+  },
+  {
+    "name": "The binary repeated as an argument is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"kube-apiserver\", \"--disable-admission-plugins=ServiceAccount\"]"
+    ]
+  },
+  {
+    "name": "A Pod outside kube-system is not the API server and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=false\"]",
+      "metadata.namespace=default"
+    ]
+  },
+  {
+    "name": "ServiceAccount in --enable-admission-plugins does not disable it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=ServiceAccount\"]"
+    ]
+  }
+]

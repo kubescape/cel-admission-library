@@ -1,0 +1,196 @@
+[
+  {
+    "name": "No plugin flag at all: the plugin is not enabled",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=false\"]"
+    ]
+  },
+  {
+    "name": "--enable-admission-plugins with EventRateLimit alone",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=EventRateLimit\"]"
+    ]
+  },
+  {
+    "name": "EventRateLimit in a list",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=NodeRestriction,EventRateLimit\"]"
+    ]
+  },
+  {
+    "name": "EventRateLimit first in a list",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=EventRateLimit,NodeRestriction\"]"
+    ]
+  },
+  {
+    "name": "EventRateLimit in args",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\"]",
+      "spec.containers.[0].args=[\"--enable-admission-plugins=EventRateLimit\"]"
+    ]
+  },
+  {
+    "name": "--enable-admission-plugins without EventRateLimit",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=NodeRestriction\"]"
+    ]
+  },
+  {
+    "name": "A plugin whose name only starts with EventRateLimit",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=EventRateLimitX\"]"
+    ]
+  },
+  {
+    "name": "A plugin whose name only ends with EventRateLimit",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=NotEventRateLimit\"]"
+    ]
+  },
+  {
+    "name": "Plugin names are case sensitive: eventratelimit is not EventRateLimit",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=eventratelimit\"]"
+    ]
+  },
+  {
+    "name": "The plugins of repeated flags add up: EventRateLimit then NodeRestriction",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=EventRateLimit\", \"--enable-admission-plugins=NodeRestriction\"]"
+    ]
+  },
+  {
+    "name": "The plugins of repeated flags add up: NodeRestriction then EventRateLimit",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=NodeRestriction\", \"--enable-admission-plugins=EventRateLimit\"]"
+    ]
+  },
+  {
+    "name": "Repeated flags without EventRateLimit",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=NodeRestriction\", \"--enable-admission-plugins=Other\"]"
+    ]
+  },
+  {
+    "name": "The flag name with underscores is the same flag",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable_admission_plugins=EventRateLimit\"]"
+    ]
+  },
+  {
+    "name": "A flag that only starts with the same name is another flag",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins-extra=EventRateLimit\"]"
+    ]
+  },
+  {
+    "name": "An empty --enable-admission-plugins= lists no plugin",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=\"]"
+    ]
+  },
+  {
+    "name": "A trailing comma still lists EventRateLimit",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=EventRateLimit,\"]"
+    ]
+  },
+  {
+    "name": "A separate value is not evaluated and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins\", \"EventRateLimit\"]"
+    ]
+  },
+  {
+    "name": "A EventRateLimit that another flag consumed as its value is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-path\", \"--enable-admission-plugins=EventRateLimit\"]"
+    ]
+  },
+  {
+    "name": "A CSV-quoted list is blocked, it is not parsed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=\\\"NodeRestriction,EventRateLimit\\\"\"]"
+    ]
+  },
+  {
+    "name": "A CSV-quoted EventRateLimit inside a mixed list is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=NodeRestriction,\\\"EventRateLimit\\\"\"]"
+    ]
+  },
+  {
+    "name": "A $(VAR) reference in the flag is blocked, the kubelet expands it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=$(PLUGINS)\"]"
+    ]
+  },
+  {
+    "name": "The binary repeated as an argument is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"kube-apiserver\", \"--enable-admission-plugins=EventRateLimit\"]"
+    ]
+  },
+  {
+    "name": "A Pod outside kube-system is not the API server and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=false\"]",
+      "metadata.namespace=default"
+    ]
+  },
+  {
+    "name": "EventRateLimit in --disable-admission-plugins does not enable it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--disable-admission-plugins=EventRateLimit\"]"
+    ]
+  }
+]
