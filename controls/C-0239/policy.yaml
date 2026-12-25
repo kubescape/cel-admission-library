@@ -1,0 +1,42 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: "kubescape-c-0239-deny-default-service-account-rbac"
+  labels:
+    controlId: "C-0239"
+  annotations:
+    controlUrl: "https://kubescape.io/docs/controls/c-0239/"
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+    - apiGroups:   ["rbac.authorization.k8s.io"]
+      apiVersions: ["v1"]
+      operations:  ["CREATE", "UPDATE"]
+      resources:   ["rolebindings","clusterrolebindings"]
+  validations:
+    # Nobody should be granting extra permissions to the `default` ServiceAccount,
+    # which every pod in a namespace gets unless it names another one.
+    #
+    # The API server reconciles built-in bindings through its privileged loopback
+    # client, including bindings to the all-ServiceAccounts group. Require that
+    # authenticated identity as well as the bootstrap label.
+    - expression: >
+        !(object.kind in ['RoleBinding','ClusterRoleBinding']) ||
+        !has(object.subjects) ||
+        (
+          has(request.userInfo.username) &&
+          request.userInfo.username == 'system:apiserver' &&
+          has(request.userInfo.groups) &&
+          'system:masters' in request.userInfo.groups &&
+          has(object.metadata.labels) &&
+          'kubernetes.io/bootstrapping' in object.metadata.labels &&
+          object.metadata.labels['kubernetes.io/bootstrapping'] == 'rbac-defaults'
+        ) ||
+        object.subjects.all(subject,
+          (subject.kind != 'ServiceAccount' || subject.name != 'default') &&
+          (subject.kind != 'User' || !subject.name.matches('^system:serviceaccount:[^:]+:default$')) &&
+          (subject.kind != 'Group' || !subject.name.matches('^system:serviceaccounts(:[^:]+)?$'))
+        )
+      messageExpression: >
+        object.kind + '/' + object.metadata.name + ' grants permissions to the default ServiceAccount, which every pod in the namespace gets by default. Bind a dedicated ServiceAccount instead. (see more at https://kubescape.io/docs/controls/c-0239/)'
