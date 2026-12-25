@@ -1,0 +1,204 @@
+[
+  {
+    "name": "API server without --secure-port uses the default port and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=false\"]"
+    ]
+  },
+  {
+    "name": "--secure-port=6443 is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--secure-port=6443\"]"
+    ]
+  },
+  {
+    "name": "--secure-port=0 is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--secure-port=0\"]"
+    ]
+  },
+  {
+    "name": "--secure-port=0 in args is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\"]",
+      "spec.containers.[0].args=[\"--secure-port=0\"]"
+    ]
+  },
+  {
+    "name": "--secure-port=00 is zero and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--secure-port=00\"]"
+    ]
+  },
+  {
+    "name": "--secure-port=+0 is zero and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--secure-port=+0\"]"
+    ]
+  },
+  {
+    "name": "--secure-port=-0 is zero and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--secure-port=-0\"]"
+    ]
+  },
+  {
+    "name": "--secure-port=0x0 is zero and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--secure-port=0x0\"]"
+    ]
+  },
+  {
+    "name": "--secure-port=0X0 is zero and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--secure-port=0X0\"]"
+    ]
+  },
+  {
+    "name": "--secure-port=0b0 is zero and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--secure-port=0b0\"]"
+    ]
+  },
+  {
+    "name": "--secure-port=0o0 is zero and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--secure-port=0o0\"]"
+    ]
+  },
+  {
+    "name": "--secure-port=0_0 is zero and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--secure-port=0_0\"]"
+    ]
+  },
+  {
+    "name": "--secure-port=0443 is octal 291, not zero, and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--secure-port=0443\"]"
+    ]
+  },
+  {
+    "name": "--secure-port=0x1F90 is 8080 and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--secure-port=0x1F90\"]"
+    ]
+  },
+  {
+    "name": "--secure-port=10 is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--secure-port=10\"]"
+    ]
+  },
+  {
+    "name": "The last occurrence wins: 0 after a port is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--secure-port=6443\", \"--secure-port=0\"]"
+    ]
+  },
+  {
+    "name": "The last occurrence wins: a port after 0 is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--secure-port=0\", \"--secure-port=6443\"]"
+    ]
+  },
+  {
+    "name": "The flag name with underscores is the same flag and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--secure_port=0\"]"
+    ]
+  },
+  {
+    "name": "A flag that only starts with the same name is another flag",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--secure-port-extra=0\"]"
+    ]
+  },
+  {
+    "name": "A separate --secure-port value is blocked, the form is not evaluated",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--secure-port\", \"0\"]"
+    ]
+  },
+  {
+    "name": "A bare --secure-port is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--secure-port\"]"
+    ]
+  },
+  {
+    "name": "A --secure-port=0 that another flag consumed as its value is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-path\", \"--secure-port=0\"]"
+    ]
+  },
+  {
+    "name": "A $(VAR) reference in the value is blocked, the kubelet expands it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--secure-port=$(PORT)\"]"
+    ]
+  },
+  {
+    "name": "The binary repeated as an argument is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"kube-apiserver\", \"--secure-port=6443\"]"
+    ]
+  },
+  {
+    "name": "A Pod outside kube-system is not the API server and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--secure-port=0\"]",
+      "metadata.namespace=default"
+    ]
+  }
+]

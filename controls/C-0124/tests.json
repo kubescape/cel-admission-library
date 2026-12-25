@@ -1,0 +1,277 @@
+[
+  {
+    "name": "No plugin flag at all: the plugin is not enabled",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=false\"]"
+    ]
+  },
+  {
+    "name": "--enable-admission-plugins with SecurityContextDeny alone",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=SecurityContextDeny\"]"
+    ]
+  },
+  {
+    "name": "SecurityContextDeny in a list",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=NodeRestriction,SecurityContextDeny\"]"
+    ]
+  },
+  {
+    "name": "SecurityContextDeny first in a list",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=SecurityContextDeny,NodeRestriction\"]"
+    ]
+  },
+  {
+    "name": "SecurityContextDeny in args",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\"]",
+      "spec.containers.[0].args=[\"--enable-admission-plugins=SecurityContextDeny\"]"
+    ]
+  },
+  {
+    "name": "--enable-admission-plugins without SecurityContextDeny",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=NodeRestriction\"]"
+    ]
+  },
+  {
+    "name": "A plugin whose name only starts with SecurityContextDeny",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=SecurityContextDenyX\"]"
+    ]
+  },
+  {
+    "name": "A plugin whose name only ends with SecurityContextDeny",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=NotSecurityContextDeny\"]"
+    ]
+  },
+  {
+    "name": "Plugin names are case sensitive: securitycontextdeny is not SecurityContextDeny",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=securitycontextdeny\"]"
+    ]
+  },
+  {
+    "name": "The plugins of repeated flags add up: SecurityContextDeny then NodeRestriction",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=SecurityContextDeny\", \"--enable-admission-plugins=NodeRestriction\"]"
+    ]
+  },
+  {
+    "name": "The plugins of repeated flags add up: NodeRestriction then SecurityContextDeny",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=NodeRestriction\", \"--enable-admission-plugins=SecurityContextDeny\"]"
+    ]
+  },
+  {
+    "name": "Repeated flags without SecurityContextDeny",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=NodeRestriction\", \"--enable-admission-plugins=Other\"]"
+    ]
+  },
+  {
+    "name": "The flag name with underscores is the same flag",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable_admission_plugins=SecurityContextDeny\"]"
+    ]
+  },
+  {
+    "name": "A flag that only starts with the same name is another flag",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins-extra=SecurityContextDeny\"]"
+    ]
+  },
+  {
+    "name": "An empty --enable-admission-plugins= lists no plugin",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=\"]"
+    ]
+  },
+  {
+    "name": "A trailing comma still lists SecurityContextDeny",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=SecurityContextDeny,\"]"
+    ]
+  },
+  {
+    "name": "A separate value is not evaluated and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins\", \"SecurityContextDeny\"]"
+    ]
+  },
+  {
+    "name": "A SecurityContextDeny that another flag consumed as its value is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-path\", \"--enable-admission-plugins=SecurityContextDeny\"]"
+    ]
+  },
+  {
+    "name": "A CSV-quoted list is blocked, it is not parsed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=\\\"NodeRestriction,SecurityContextDeny\\\"\"]"
+    ]
+  },
+  {
+    "name": "A CSV-quoted SecurityContextDeny inside a mixed list is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=NodeRestriction,\\\"SecurityContextDeny\\\"\"]"
+    ]
+  },
+  {
+    "name": "A $(VAR) reference in the flag is blocked, the kubelet expands it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=$(PLUGINS)\"]"
+    ]
+  },
+  {
+    "name": "A line feed after SecurityContextDeny is blocked, pflag drops it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=SecurityContextDeny\\n\"]"
+    ]
+  },
+  {
+    "name": "A CRLF after SecurityContextDeny is blocked, pflag drops it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=SecurityContextDeny\\r\\n\"]"
+    ]
+  },
+  {
+    "name": "A carriage return after SecurityContextDeny is blocked, pflag drops it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=SecurityContextDeny\\r\"]"
+    ]
+  },
+  {
+    "name": "A line feed after the list is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=NodeRestriction,SecurityContextDeny\\n\"]"
+    ]
+  },
+  {
+    "name": "A line feed before SecurityContextDeny is blocked, pflag drops it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=\\nSecurityContextDeny\"]"
+    ]
+  },
+  {
+    "name": "Text after a line feed is blocked, pflag ignores it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=NodeRestriction\\nSecurityContextDeny\"]"
+    ]
+  },
+  {
+    "name": "A line feed in args is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\"]",
+      "spec.containers.[0].args=[\"--enable-admission-plugins=SecurityContextDeny\\n\"]"
+    ]
+  },
+  {
+    "name": "The binary repeated as an argument is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"kube-apiserver\", \"--enable-admission-plugins=SecurityContextDeny\"]"
+    ]
+  },
+  {
+    "name": "A Pod outside kube-system is not the API server and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=false\"]",
+      "metadata.namespace=default"
+    ]
+  },
+  {
+    "name": "PodSecurityPolicy instead of SecurityContextDeny is accepted",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=PodSecurityPolicy\"]"
+    ]
+  },
+  {
+    "name": "Either of SecurityContextDeny and PodSecurityPolicy in one list is accepted",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=NodeRestriction,PodSecurityPolicy\"]"
+    ]
+  },
+  {
+    "name": "Neither SecurityContextDeny nor PodSecurityPolicy is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=NodeRestriction\"]"
+    ]
+  },
+  {
+    "name": "SecurityContextDeny in --disable-admission-plugins does not enable it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--disable-admission-plugins=SecurityContextDeny\"]"
+    ]
+  }
+]
