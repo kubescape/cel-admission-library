@@ -1,0 +1,103 @@
+[
+    {
+        "name": "Deployment not running kyverno is allowed",
+        "template": "deployment.yaml",
+        "expected": "pass"
+    },
+    {
+        "name": "Deployment running kyverno v1.8.3 is blocked",
+        "template": "deployment.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "spec.template.spec.containers.[0].image=ghcr.io/kyverno/kyverno:v1.8.3"
+        ]
+    },
+    {
+        "name": "Deployment running kyverno v1.8.4 is blocked",
+        "template": "deployment.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "spec.template.spec.containers.[0].image=ghcr.io/kyverno/kyverno:v1.8.4"
+        ]
+    },
+    {
+        "name": "Deployment running bare kyverno:v1.8.3 with no registry prefix is blocked",
+        "template": "deployment.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "spec.template.spec.containers.[0].image=kyverno:v1.8.3"
+        ]
+    },
+    {
+        "name": "Deployment running kyverno v1.8.4 pinned with digest is blocked",
+        "template": "deployment.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "spec.template.spec.containers.[0].image=ghcr.io/kyverno/kyverno:v1.8.4@sha256:4c0fdaa8b6341bfdeca5f18f7837462c80cff90527ee35ef185571e1c327beac"
+        ]
+    },
+    {
+        "name": "Deployment running kyverno v1.8.2 is allowed, below the vulnerable range",
+        "template": "deployment.yaml",
+        "expected": "pass",
+        "field_change_list": [
+            "spec.template.spec.containers.[0].image=ghcr.io/kyverno/kyverno:v1.8.2"
+        ]
+    },
+    {
+        "name": "Deployment running kyverno v1.8.5 is allowed, that is the fixed release",
+        "template": "deployment.yaml",
+        "expected": "pass",
+        "field_change_list": [
+            "spec.template.spec.containers.[0].image=ghcr.io/kyverno/kyverno:v1.8.5"
+        ]
+    },
+    {
+        "name": "Deployment running kyverno v1.9.0 is allowed",
+        "template": "deployment.yaml",
+        "expected": "pass",
+        "field_change_list": [
+            "spec.template.spec.containers.[0].image=ghcr.io/kyverno/kyverno:v1.9.0"
+        ]
+    },
+    {
+        "name": "Deployment running kyverno v1.8.3-rc1 is allowed, non-numeric guard stops int from raising",
+        "template": "deployment.yaml",
+        "expected": "pass",
+        "field_change_list": [
+            "spec.template.spec.containers.[0].image=ghcr.io/kyverno/kyverno:v1.8.3-rc1"
+        ]
+    },
+    {
+        "name": "Deployment running two-part kyverno tag is allowed, size guard stops index from raising",
+        "template": "deployment.yaml",
+        "expected": "pass",
+        "field_change_list": [
+            "spec.template.spec.containers.[0].image=ghcr.io/kyverno/kyverno:v1.8"
+        ]
+    },
+    {
+        "name": "Deployment running mykyverno:v1.8.3 is allowed, kyverno must be a whole repository segment",
+        "template": "deployment.yaml",
+        "expected": "pass",
+        "field_change_list": [
+            "spec.template.spec.containers.[0].image=registry.example.com/team/mykyverno:v1.8.3"
+        ]
+    },
+    {
+        "name": "Deployment running kyverno tag with oversized numeric segment is allowed without int overflow",
+        "template": "deployment.yaml",
+        "expected": "pass",
+        "field_change_list": [
+            "spec.template.spec.containers.[0].image=ghcr.io/kyverno/kyverno:v1.8.99999999999999999999"
+        ]
+    },
+    {
+        "name": "Deployment running vulnerable kyverno image in an init container is blocked",
+        "template": "deployment.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "spec.template.spec.initContainers=[{\"name\": \"setup\", \"image\": \"ghcr.io/kyverno/kyverno:v1.8.3\", \"command\": [\"sh\", \"-c\", \"true\"]}]"
+        ]
+    }
+]
