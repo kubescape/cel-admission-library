@@ -156,3 +156,9 @@ The `tests.json` contains test cases where each case has a
 ### Learning about Validating Admission Policies
 
 Check [this out](docs/validating-admission-policies/README.md)
+
+## Contributors
+
+<a href="https://github.com/kubescape/cel-admission-library/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=kubescape/cel-admission-library" alt="Contributors" />
+</a>
