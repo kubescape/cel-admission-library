@@ -139,6 +139,7 @@ kubectl -n policy-example run nginx --image=nginx --restart=Never
 | [C-0126](https://kubescape.io/docs/controls/c-0126/) | Ensure that the admission control plugin NamespaceLifecycle is set | [kubescape-c-0126-deny-api-server-namespace-lifecycle-plugin-disabled](/docs/policies-based-on-kubescape-controls/kubescape-c-0126-deny-api-server-namespace-lifecycle-plugin-disabled.md) | not configurable |
 | [C-0127](https://kubescape.io/docs/controls/c-0127/) | Ensure that the admission control plugin NodeRestriction is set | [kubescape-c-0127-deny-api-server-without-node-restriction-plugin](/docs/policies-based-on-kubescape-controls/kubescape-c-0127-deny-api-server-without-node-restriction-plugin.md) | not configurable |
 | [C-0128](https://kubescape.io/docs/controls/c-0128/) | Ensure that the API Server --secure-port argument is not set to 0 | [kubescape-c-0128-deny-api-server-secure-port-disabled](/docs/policies-based-on-kubescape-controls/kubescape-c-0128-deny-api-server-secure-port-disabled.md) | not configurable |
+| [C-0239](https://kubescape.io/docs/controls/c-0239/) | Prefer using dedicated AKS Service Accounts | [kubescape-c-0239-deny-default-service-account-rbac](/docs/policies-based-on-kubescape-controls/kubescape-c-0239-deny-default-service-account-rbac.md) | not configurable |
 
 ## Testing Policies
 
