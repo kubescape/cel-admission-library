@@ -144,5 +144,46 @@
     "field_change_list": [
       "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=Node,\\\"RBAC\\\"\"]"
     ]
+  },
+  {
+    "name": "A line feed after a valid list is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=Node,RBAC\\n\"]"
+    ]
+  },
+  {
+    "name": "A CRLF after RBAC is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=RBAC\\r\\n\"]"
+    ]
+  },
+  {
+    "name": "A line feed before the list is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=\\nNode,RBAC\"]"
+    ]
+  },
+  {
+    "name": "Text after a line feed is blocked, pflag ignores it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--authorization-mode=Node\\nRBAC\"]"
+    ]
+  },
+  {
+    "name": "A line feed in args is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\"]",
+      "spec.containers.[0].args=[\"--authorization-mode=Node,RBAC\\n\"]"
+    ]
   }
 ]

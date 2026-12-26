@@ -41,11 +41,14 @@ spec:
     # The kubelet expands $(VAR) in command and args before it starts the API
     # server, so an argument with one has a value the policy cannot see. A quote
     # in --authorization-mode is read as CSV by pflag ("AlwaysAllow" is
-    # AlwaysAllow), which the mode match does not parse. Both are denied.
+    # AlwaysAllow), which the mode match does not parse. A line break in the
+    # value is read as CSV too: pflag drops one at the start or end and ignores
+    # everything after one in the middle, while the regex "$" does not match
+    # before a trailing line feed. All of these are denied.
     - name: unreadable
       expression: >-
         variables.flags.filter(a, !a.matches('^--[^=]+=')).size() != (object.spec.containers[0].command[0].matches('^--[^=]+=') ? 0 : 1) ||
-        variables.flags.exists(a, a.contains('$(') || a.matches('^--authorization[-_]mode=.*"'))
+        variables.flags.exists(a, a.contains('$(') || a.matches('^--authorization[-_]mode=.*"') || a.matches('(?s)^--authorization[-_]mode=.*[\r\n]'))
     - name: authz
       expression: >-
         variables.flags.filter(a, a.matches('^--authorization[-_]mode='))
