@@ -1,0 +1,43 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: "kubescape-c-0091-deny-vulnerable-kyverno-versions"
+  labels:
+    controlId: "C-0091"
+  annotations:
+    controlUrl: "https://kubescape.io/docs/controls/c-0091/"
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+    - apiGroups:   ["apps"]
+      apiVersions: ["v1"]
+      operations:  ["CREATE", "UPDATE"]
+      resources:   ["deployments"]
+  variables:
+    - expression: |
+        object.kind == 'Deployment'
+          ? object.spec.template.spec.containers + (has(object.spec.template.spec.initContainers) ? object.spec.template.spec.initContainers : [])
+          : []
+      name: containers
+  validations:
+    # Kyverno fixed CVE-2022-47633 in v1.8.5. Vulnerable: v1.8.3 and v1.8.4.
+    # Match kyverno as the full last repository segment so unrelated images such as
+    # mykyverno:v1.8.3 or a registry host kyverno:5000/app:v1.8.3 are not denied.
+    # size() and matches() must both be checked before int(), because int() raises on
+    # non-numeric tags like v1.8.3-rc1 and a raise is an eval error, not a pass.
+    - expression: >
+        variables.containers.all(container,
+          [container.image.split('/')].all(segs,
+            [segs[segs.size() - 1]].all(last,
+              !last.startsWith('kyverno:v') ||
+              [last.split('kyverno:v')[1].split('@')[0].split('.')].all(parts,
+                parts.size() != 3 ||
+                !parts.all(part, part.matches('^[0-9]{1,9}$')) ||
+                !(int(parts[0]) == 1 && int(parts[1]) == 8 && int(parts[2]) >= 3 && int(parts[2]) < 5)
+              )
+            )
+          )
+        )
+      messageExpression: >
+        object.kind + '/' + object.metadata.name + ' runs a Kyverno image affected by CVE-2022-47633, fixed in v1.8.5. (see more at https://kubescape.io/docs/controls/c-0091/)'

@@ -139,6 +139,8 @@ kubectl -n policy-example run nginx --image=nginx --restart=Never
 | [C-0126](https://kubescape.io/docs/controls/c-0126/) | Ensure that the admission control plugin NamespaceLifecycle is set | [kubescape-c-0126-deny-api-server-namespace-lifecycle-plugin-disabled](/docs/policies-based-on-kubescape-controls/kubescape-c-0126-deny-api-server-namespace-lifecycle-plugin-disabled.md) | not configurable |
 | [C-0127](https://kubescape.io/docs/controls/c-0127/) | Ensure that the admission control plugin NodeRestriction is set | [kubescape-c-0127-deny-api-server-without-node-restriction-plugin](/docs/policies-based-on-kubescape-controls/kubescape-c-0127-deny-api-server-without-node-restriction-plugin.md) | not configurable |
 | [C-0128](https://kubescape.io/docs/controls/c-0128/) | Ensure that the API Server --secure-port argument is not set to 0 | [kubescape-c-0128-deny-api-server-secure-port-disabled](/docs/policies-based-on-kubescape-controls/kubescape-c-0128-deny-api-server-secure-port-disabled.md) | not configurable |
+| [C-0090](https://kubescape.io/docs/controls/c-0090/) | CVE-2022-39328-grafana-auth-bypass | [kubescape-c-0090-deny-vulnerable-grafana-versions](/docs/policies-based-on-kubescape-controls/kubescape-c-0090-deny-vulnerable-grafana-versions.md) | not configurable |
+| [C-0091](https://kubescape.io/docs/controls/c-0091/) | CVE-2022-47633-kyverno-signature-bypass | [kubescape-c-0091-deny-vulnerable-kyverno-versions](/docs/policies-based-on-kubescape-controls/kubescape-c-0091-deny-vulnerable-kyverno-versions.md) | not configurable |
 
 ## Testing Policies
 
