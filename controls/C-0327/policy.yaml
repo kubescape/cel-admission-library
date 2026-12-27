@@ -14,20 +14,18 @@ spec:
       apiVersions: ["v1alpha3"]
       operations: ["CREATE", "UPDATE"]
       resources: ["remotemcpservers"]
-  variables:
-    # Added in Kagent v1.1.1. dyn() avoids a type-check warning on v1.0.x, whose CRD
-    # does not have the field.
-    - name: tokenExchange
-      expression: "has(dyn(object.spec).tokenExchange) ? dyn(object.spec).tokenExchange : null"
+  # tokenExchange was added in Kagent v1.1.1. dyn() avoids a type-check warning on
+  # v1.0.x, whose CRD does not have the field. It is inlined because spec.variables
+  # would drop this policy from the Kubernetes 1.26/1.27 bundle.
   validations:
   - expression: >-
       (has(object.spec.tokenPassthrough) && object.spec.tokenPassthrough == true) ||
       (has(object.spec.actorJwt) && type(object.spec.actorJwt) == map) ||
-      (type(variables.tokenExchange) == map &&
-       has(variables.tokenExchange.tokenUrl) && type(variables.tokenExchange.tokenUrl) == string && variables.tokenExchange.tokenUrl != '' &&
-       has(variables.tokenExchange.subjectActorJwt) && type(variables.tokenExchange.subjectActorJwt) == map &&
-       has(variables.tokenExchange.subjectActorJwt.audiences) && type(variables.tokenExchange.subjectActorJwt.audiences) == list &&
-       size(variables.tokenExchange.subjectActorJwt.audiences) > 0) ||
+      (has(dyn(object.spec).tokenExchange) && type(dyn(object.spec).tokenExchange) == map &&
+       has(dyn(object.spec).tokenExchange.tokenUrl) && type(dyn(object.spec).tokenExchange.tokenUrl) == string && dyn(object.spec).tokenExchange.tokenUrl != '' &&
+       has(dyn(object.spec).tokenExchange.subjectActorJwt) && type(dyn(object.spec).tokenExchange.subjectActorJwt) == map &&
+       has(dyn(object.spec).tokenExchange.subjectActorJwt.audiences) && type(dyn(object.spec).tokenExchange.subjectActorJwt.audiences) == list &&
+       size(dyn(object.spec).tokenExchange.subjectActorJwt.audiences) > 0) ||
       (has(object.spec.headersFrom) && type(object.spec.headersFrom) == list &&
        object.spec.headersFrom.exists(h, type(h) == map && has(h.name) &&
          (type(h.name) == string && (h.name.lowerAscii() == 'authorization' || h.name.lowerAscii().contains('api-key') || h.name.lowerAscii().contains('apikey') || h.name.lowerAscii().endsWith('token'))) &&
