@@ -15,6 +15,7 @@ This policy is not configurable.
 This Policy denies a RemoteMCPServer unless at least one of these holds:
 * `spec.tokenPassthrough` is `true`.
 * `spec.actorJwt` is set to an object.
+* `spec.tokenExchange` (Kagent v1.1.1 and later) has a `tokenUrl` and at least one `subjectActorJwt` audience.
 * `spec.headersFrom` has a credential header with a value. A credential header is named `Authorization`, contains `api-key` or `apikey`, or ends with `token`, in any letter case. It has a value when `value` is a non-empty string or `valueFrom` is set.
 
 If the server is only reachable through a service mesh that enforces mTLS, record a risk acceptance instead.

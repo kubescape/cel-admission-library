@@ -174,5 +174,53 @@
     "field_change_list": [
       "spec={\"description\":\"d\",\"protocol\":\"STREAMABLE_HTTP\",\"url\":\"https://mcp.example.com/mcp\",\"headersFrom\":[{\"name\":\"Token-Id\",\"valueFrom\":{\"type\":\"Secret\",\"name\":\"mcp\",\"key\":\"token\"}}]}"
     ]
+  },
+  {
+    "name": "tokenExchange is allowed",
+    "template": "agent-remote-mcp-server.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"description\":\"d\",\"protocol\":\"STREAMABLE_HTTP\",\"url\":\"https://mcp.example.com/mcp\",\"tokenExchange\":{\"tokenUrl\":\"https://sts.example.com/token\",\"subjectActorJwt\":{\"audiences\":[\"sts.example.com\"]}}}"
+    ]
+  },
+  {
+    "name": "tokenExchange without subjectActorJwt is denied",
+    "template": "agent-remote-mcp-server.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"description\":\"d\",\"protocol\":\"STREAMABLE_HTTP\",\"url\":\"https://mcp.example.com/mcp\",\"tokenExchange\":{\"tokenUrl\":\"https://sts.example.com/token\"}}"
+    ]
+  },
+  {
+    "name": "tokenExchange without tokenUrl is denied",
+    "template": "agent-remote-mcp-server.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"description\":\"d\",\"protocol\":\"STREAMABLE_HTTP\",\"url\":\"https://mcp.example.com/mcp\",\"tokenExchange\":{\"subjectActorJwt\":{\"audiences\":[\"sts.example.com\"]}}}"
+    ]
+  },
+  {
+    "name": "tokenExchange with an empty tokenUrl is denied",
+    "template": "agent-remote-mcp-server.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"description\":\"d\",\"protocol\":\"STREAMABLE_HTTP\",\"url\":\"https://mcp.example.com/mcp\",\"tokenExchange\":{\"tokenUrl\":\"\",\"subjectActorJwt\":{\"audiences\":[\"sts.example.com\"]}}}"
+    ]
+  },
+  {
+    "name": "tokenExchange with empty audiences is denied",
+    "template": "agent-remote-mcp-server.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"description\":\"d\",\"protocol\":\"STREAMABLE_HTTP\",\"url\":\"https://mcp.example.com/mcp\",\"tokenExchange\":{\"tokenUrl\":\"https://sts.example.com/token\",\"subjectActorJwt\":{\"audiences\":[]}}}"
+    ]
+  },
+  {
+    "name": "null tokenExchange is denied",
+    "template": "agent-remote-mcp-server.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"description\":\"d\",\"protocol\":\"STREAMABLE_HTTP\",\"url\":\"https://mcp.example.com/mcp\",\"tokenExchange\":null}"
+    ]
   }
 ]
