@@ -1,0 +1,128 @@
+[
+  {
+    "name": "API server without --audit-log-maxsize is flagged",
+    "template": "pod-kube-apiserver.yaml",
+    "binding_template": "policy-binding-warn.yaml",
+    "expected": "warn",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=false\"]"
+    ]
+  },
+  {
+    "name": "--audit-log-maxsize=100 is surfaced for review",
+    "template": "pod-kube-apiserver.yaml",
+    "binding_template": "policy-binding-warn.yaml",
+    "expected": "warn",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxsize=100\"]"
+    ]
+  },
+  {
+    "name": "--audit-log-maxsize=99, below the CIS value, is surfaced for review",
+    "template": "pod-kube-apiserver.yaml",
+    "binding_template": "policy-binding-warn.yaml",
+    "expected": "warn",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxsize=99\"]"
+    ]
+  },
+  {
+    "name": "--audit-log-maxsize=101 is surfaced for review",
+    "template": "pod-kube-apiserver.yaml",
+    "binding_template": "policy-binding-warn.yaml",
+    "expected": "warn",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxsize=101\"]"
+    ]
+  },
+  {
+    "name": "--audit-log-maxsize=0 is surfaced for review",
+    "template": "pod-kube-apiserver.yaml",
+    "binding_template": "policy-binding-warn.yaml",
+    "expected": "warn",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxsize=0\"]"
+    ]
+  },
+  {
+    "name": "A value that is not a number is surfaced for review",
+    "template": "pod-kube-apiserver.yaml",
+    "binding_template": "policy-binding-warn.yaml",
+    "expected": "warn",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxsize=abc\"]"
+    ]
+  },
+  {
+    "name": "A repeated flag is surfaced for review",
+    "template": "pod-kube-apiserver.yaml",
+    "binding_template": "policy-binding-warn.yaml",
+    "expected": "warn",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxsize=1\", \"--audit-log-maxsize=100\"]"
+    ]
+  },
+  {
+    "name": "The flag name with underscores is the same flag and is surfaced",
+    "template": "pod-kube-apiserver.yaml",
+    "binding_template": "policy-binding-warn.yaml",
+    "expected": "warn",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit_log_maxsize=100\"]"
+    ]
+  },
+  {
+    "name": "A flag that only starts with the same name is another flag, so the flag is missing",
+    "template": "pod-kube-apiserver.yaml",
+    "binding_template": "policy-binding-warn.yaml",
+    "expected": "warn",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxsize-extra=100\"]"
+    ]
+  },
+  {
+    "name": "A separate value is not evaluated and is flagged",
+    "template": "pod-kube-apiserver.yaml",
+    "binding_template": "policy-binding-warn.yaml",
+    "expected": "warn",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxsize\", \"100\"]"
+    ]
+  },
+  {
+    "name": "A $(VAR) reference in the value is flagged, the kubelet expands it",
+    "template": "pod-kube-apiserver.yaml",
+    "binding_template": "policy-binding-warn.yaml",
+    "expected": "warn",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxsize=$(VALUE)\"]"
+    ]
+  },
+  {
+    "name": "--audit-log-maxsize=100 in args is surfaced for review",
+    "template": "pod-kube-apiserver.yaml",
+    "binding_template": "policy-binding-warn.yaml",
+    "expected": "warn",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\"]",
+      "spec.containers.[0].args=[\"--audit-log-maxsize=100\"]"
+    ]
+  },
+  {
+    "name": "A Pod outside kube-system is not the API server and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxsize=100\"]",
+      "metadata.namespace=default"
+    ]
+  },
+  {
+    "name": "A kube-system Pod that does not run kube-apiserver is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-scheduler\", \"--anonymous-auth=false\"]"
+    ]
+  }
+]

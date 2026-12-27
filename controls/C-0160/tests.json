@@ -1,0 +1,116 @@
+[
+  {
+    "name": "API server without --audit-policy-file is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=false\"]"
+    ]
+  },
+  {
+    "name": "--audit-policy-file with a path is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-policy-file=/etc/kubernetes/audit-policy.yaml\"]"
+    ]
+  },
+  {
+    "name": "--audit-policy-file with a path in args is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\"]",
+      "spec.containers.[0].args=[\"--audit-policy-file=/etc/kubernetes/audit-policy.yaml\"]"
+    ]
+  },
+  {
+    "name": "An empty --audit-policy-file= sets no path and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-policy-file=\"]"
+    ]
+  },
+  {
+    "name": "The last occurrence wins: an empty value after a path is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-policy-file=/etc/kubernetes/audit-policy.yaml\", \"--audit-policy-file=\"]"
+    ]
+  },
+  {
+    "name": "The last occurrence wins: a path after an empty value is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-policy-file=\", \"--audit-policy-file=/etc/kubernetes/audit-policy.yaml\"]"
+    ]
+  },
+  {
+    "name": "The flag name with underscores is the same flag",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit_policy_file=/etc/kubernetes/audit-policy.yaml\"]"
+    ]
+  },
+  {
+    "name": "A flag that only starts with the same name is another flag",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-policy-file-extra=/etc/kubernetes/audit-policy.yaml\"]"
+    ]
+  },
+  {
+    "name": "A bare --audit-policy-file is blocked, a string flag needs a value",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-policy-file\"]"
+    ]
+  },
+  {
+    "name": "A separate value is not evaluated and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-policy-file\", \"/etc/kubernetes/audit-policy.yaml\"]"
+    ]
+  },
+  {
+    "name": "The text of the flag inside another argument does not set it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-webhook-config-file=--audit-policy-file=/etc/kubernetes/audit-policy.yaml\"]"
+    ]
+  },
+  {
+    "name": "A $(VAR) reference in the value is blocked, the kubelet expands it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-policy-file=$(AUDIT)\"]"
+    ]
+  },
+  {
+    "name": "The binary repeated as an argument is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"kube-apiserver\", \"--audit-policy-file=/etc/kubernetes/audit-policy.yaml\"]"
+    ]
+  },
+  {
+    "name": "A Pod outside kube-system is not the API server and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=false\"]",
+      "metadata.namespace=default"
+    ]
+  }
+]

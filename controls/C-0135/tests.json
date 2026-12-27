@@ -1,0 +1,246 @@
+[
+  {
+    "name": "API server without --service-account-lookup uses the default, true, and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=false\"]"
+    ]
+  },
+  {
+    "name": "--service-account-lookup=true is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--service-account-lookup=true\"]"
+    ]
+  },
+  {
+    "name": "--service-account-lookup=true in args is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\"]",
+      "spec.containers.[0].args=[\"--service-account-lookup=true\"]"
+    ]
+  },
+  {
+    "name": "--service-account-lookup=false is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--service-account-lookup=false\"]"
+    ]
+  },
+  {
+    "name": "--service-account-lookup=false in args is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\"]",
+      "spec.containers.[0].args=[\"--service-account-lookup=false\"]"
+    ]
+  },
+  {
+    "name": "--service-account-lookup=0 is false and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--service-account-lookup=0\"]"
+    ]
+  },
+  {
+    "name": "--service-account-lookup=f is false and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--service-account-lookup=f\"]"
+    ]
+  },
+  {
+    "name": "--service-account-lookup=F is false and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--service-account-lookup=F\"]"
+    ]
+  },
+  {
+    "name": "--service-account-lookup=FALSE is false and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--service-account-lookup=FALSE\"]"
+    ]
+  },
+  {
+    "name": "--service-account-lookup=False is false and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--service-account-lookup=False\"]"
+    ]
+  },
+  {
+    "name": "--service-account-lookup=1 is true and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--service-account-lookup=1\"]"
+    ]
+  },
+  {
+    "name": "--service-account-lookup=t is true and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--service-account-lookup=t\"]"
+    ]
+  },
+  {
+    "name": "--service-account-lookup=TRUE is true and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--service-account-lookup=TRUE\"]"
+    ]
+  },
+  {
+    "name": "--service-account-lookup=True is true and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--service-account-lookup=True\"]"
+    ]
+  },
+  {
+    "name": "A value that is not a boolean is blocked, the API server would not start",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--service-account-lookup=no\"]"
+    ]
+  },
+  {
+    "name": "An empty value is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--service-account-lookup=\"]"
+    ]
+  },
+  {
+    "name": "A line feed after true is blocked, ParseBool does not accept it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--service-account-lookup=true\\n\"]"
+    ]
+  },
+  {
+    "name": "The last occurrence wins: true after false is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--service-account-lookup=false\", \"--service-account-lookup=true\"]"
+    ]
+  },
+  {
+    "name": "The last occurrence wins: false after true is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--service-account-lookup=true\", \"--service-account-lookup=false\"]"
+    ]
+  },
+  {
+    "name": "The last occurrence wins across command and args",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--service-account-lookup=true\"]",
+      "spec.containers.[0].args=[\"--service-account-lookup=false\"]"
+    ]
+  },
+  {
+    "name": "The flag name with underscores is the same flag and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--service_account_lookup=false\"]"
+    ]
+  },
+  {
+    "name": "The flag name with underscores is the same flag and true is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--service_account_lookup=true\"]"
+    ]
+  },
+  {
+    "name": "A value that is not a boolean before a true one is blocked, pflag parses every occurrence",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--service-account-lookup=no\", \"--service-account-lookup=true\"]"
+    ]
+  },
+  {
+    "name": "A flag that only starts with the same name is another flag",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--service-account-lookup-extra=false\"]"
+    ]
+  },
+  {
+    "name": "A bare --service-account-lookup is read as true but is blocked as unreadable",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--service-account-lookup\"]"
+    ]
+  },
+  {
+    "name": "A separate value is not evaluated and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--service-account-lookup\", \"false\"]"
+    ]
+  },
+  {
+    "name": "A --service-account-lookup=true that another flag consumed as its value is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-path\", \"--service-account-lookup=true\"]"
+    ]
+  },
+  {
+    "name": "A $(VAR) reference in the value is blocked, the kubelet expands it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--service-account-lookup=$(LOOKUP)\"]"
+    ]
+  },
+  {
+    "name": "The binary repeated as an argument is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"kube-apiserver\", \"--service-account-lookup=true\"]"
+    ]
+  },
+  {
+    "name": "A Pod outside kube-system is not the API server and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--service-account-lookup=false\"]",
+      "metadata.namespace=default"
+    ]
+  }
+]

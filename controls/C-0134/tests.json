@@ -1,0 +1,108 @@
+[
+  {
+    "name": "API server without --request-timeout uses the default and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=false\"]"
+    ]
+  },
+  {
+    "name": "--request-timeout=1m0s is surfaced for review",
+    "template": "pod-kube-apiserver.yaml",
+    "binding_template": "policy-binding-warn.yaml",
+    "expected": "warn",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--request-timeout=1m0s\"]"
+    ]
+  },
+  {
+    "name": "--request-timeout=90s in args is surfaced for review",
+    "template": "pod-kube-apiserver.yaml",
+    "binding_template": "policy-binding-warn.yaml",
+    "expected": "warn",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\"]",
+      "spec.containers.[0].args=[\"--request-timeout=90s\"]"
+    ]
+  },
+  {
+    "name": "--request-timeout=0 is surfaced for review",
+    "template": "pod-kube-apiserver.yaml",
+    "binding_template": "policy-binding-warn.yaml",
+    "expected": "warn",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--request-timeout=0\"]"
+    ]
+  },
+  {
+    "name": "The flag name with underscores is the same flag and is surfaced",
+    "template": "pod-kube-apiserver.yaml",
+    "binding_template": "policy-binding-warn.yaml",
+    "expected": "warn",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--request_timeout=2m\"]"
+    ]
+  },
+  {
+    "name": "A flag that only starts with the same name is another flag",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--request-timeout-extra=2m\"]"
+    ]
+  },
+  {
+    "name": "--min-request-timeout is another flag and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--min-request-timeout=1800\"]"
+    ]
+  },
+  {
+    "name": "A bare --request-timeout is surfaced",
+    "template": "pod-kube-apiserver.yaml",
+    "binding_template": "policy-binding-warn.yaml",
+    "expected": "warn",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--request-timeout\"]"
+    ]
+  },
+  {
+    "name": "A separate value is not evaluated and is surfaced",
+    "template": "pod-kube-apiserver.yaml",
+    "binding_template": "policy-binding-warn.yaml",
+    "expected": "warn",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--request-timeout\", \"2m\"]"
+    ]
+  },
+  {
+    "name": "A $(VAR) reference in the value is surfaced, the kubelet expands it",
+    "template": "pod-kube-apiserver.yaml",
+    "binding_template": "policy-binding-warn.yaml",
+    "expected": "warn",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--request-timeout=$(TIMEOUT)\"]"
+    ]
+  },
+  {
+    "name": "The binary repeated as an argument is surfaced",
+    "template": "pod-kube-apiserver.yaml",
+    "binding_template": "policy-binding-warn.yaml",
+    "expected": "warn",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"kube-apiserver\", \"--anonymous-auth=false\"]"
+    ]
+  },
+  {
+    "name": "A Pod outside kube-system is not the API server and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--request-timeout=2m\"]",
+      "metadata.namespace=default"
+    ]
+  }
+]
