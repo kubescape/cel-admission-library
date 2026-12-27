@@ -14,12 +14,22 @@ spec:
       apiVersions: ["v1alpha3"]
       operations: ["CREATE", "UPDATE"]
       resources: ["remotemcpservers"]
+  variables:
+    # Added in Kagent v1.1.1. dyn() avoids a type-check warning on v1.0.x, whose CRD
+    # does not have the field.
+    - name: tokenExchange
+      expression: "has(dyn(object.spec).tokenExchange) ? dyn(object.spec).tokenExchange : null"
   validations:
   - expression: >-
       (has(object.spec.tokenPassthrough) && object.spec.tokenPassthrough == true) ||
       (has(object.spec.actorJwt) && type(object.spec.actorJwt) == map) ||
+      (type(variables.tokenExchange) == map &&
+       has(variables.tokenExchange.tokenUrl) && type(variables.tokenExchange.tokenUrl) == string && variables.tokenExchange.tokenUrl != '' &&
+       has(variables.tokenExchange.subjectActorJwt) && type(variables.tokenExchange.subjectActorJwt) == map &&
+       has(variables.tokenExchange.subjectActorJwt.audiences) && type(variables.tokenExchange.subjectActorJwt.audiences) == list &&
+       size(variables.tokenExchange.subjectActorJwt.audiences) > 0) ||
       (has(object.spec.headersFrom) && type(object.spec.headersFrom) == list &&
        object.spec.headersFrom.exists(h, type(h) == map && has(h.name) &&
          (type(h.name) == string && (h.name.lowerAscii() == 'authorization' || h.name.lowerAscii().contains('api-key') || h.name.lowerAscii().contains('apikey') || h.name.lowerAscii().endsWith('token'))) &&
          ((has(h.value) && type(h.value) == string && h.value != '') || (has(h.valueFrom) && type(h.valueFrom) == map))))
-    message: A Kagent RemoteMCPServer must declare authentication, by setting spec.tokenPassthrough to true, configuring spec.actorJwt, or adding an Authorization, API key or token header with a value to spec.headersFrom.
+    message: A Kagent RemoteMCPServer must declare authentication, by setting spec.tokenPassthrough to true, configuring spec.actorJwt or spec.tokenExchange, or adding an Authorization, API key or token header with a value to spec.headersFrom.
