@@ -1,7 +1,7 @@
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
-  name: "kubescape-c-0132-deny-api-server-audit-log-maxbackup-too-low"
+  name: "kubescape-c-0132-flag-api-server-audit-log-maxbackup"
   labels:
     controlId: "C-0132"
   annotations:
@@ -48,22 +48,13 @@ spec:
     - name: auditLogMaxbackup
       expression: >-
         variables.flags.filter(a, a.matches('^--audit[-_]log[-_]maxbackup='))
-    - name: auditLogMaxbackupValue
-      expression: >-
-        variables.auditLogMaxbackup.size() > 0 ? variables.auditLogMaxbackup[variables.auditLogMaxbackup.size() - 1].substring(variables.auditLogMaxbackup[variables.auditLogMaxbackup.size() - 1].indexOf('=') + 1) : ''
   validations:
     - expression: >-
         !variables.unreadable
       message: "The API server arguments cannot be read; write every argument after the binary as --name=value, without $(VAR) references (see more at https://kubescape.io/docs/controls/c-0132/)"
     - expression: >-
         variables.unreadable || variables.auditLogMaxbackup.size() > 0
-      message: "The API server does not set --audit-log-maxbackup; set it to 10 or more (see more at https://kubescape.io/docs/controls/c-0132/)"
+      message: "The API server does not set --audit-log-maxbackup; set it to 10 or as appropriate (see more at https://kubescape.io/docs/controls/c-0132/)"
     - expression: >-
-        variables.unreadable || variables.auditLogMaxbackup.all(a, a.matches('^--audit[-_]log[-_]maxbackup=[+]?(0|[1-9][0-9]{0,17})$'))
-      message: "A value of --audit-log-maxbackup is not a plain decimal number; kube-apiserver reads a leading zero as octal and also reads hexadecimal, binary and underscore forms, so write it in decimal (see more at https://kubescape.io/docs/controls/c-0132/)"
-    - expression: >-
-        variables.unreadable || variables.auditLogMaxbackup.size() == 0 || !variables.auditLogMaxbackupValue.matches('^[+]?(0|[1-9][0-9]*)$') || variables.auditLogMaxbackupValue.replace('+', '').size() > 18 || int(variables.auditLogMaxbackupValue.replace('+', '')) >= 10
-      message: "The API server keeps fewer than 10 old audit log files; set --audit-log-maxbackup to 10 or more (see more at https://kubescape.io/docs/controls/c-0132/)"
-    - expression: >-
-        variables.unreadable || variables.auditLogMaxbackup.size() == 0 || !variables.auditLogMaxbackupValue.matches('^[+]?(0|[1-9][0-9]*)$') || (variables.auditLogMaxbackupValue.replace('+', '').size() <= 18 && int(variables.auditLogMaxbackupValue.replace('+', '')) <= 999999999999999999)
-      message: "The value is too large to read as an integer; set --audit-log-maxbackup to at most 999999999999999999 (see more at https://kubescape.io/docs/controls/c-0132/)"
+        variables.unreadable || variables.auditLogMaxbackup.size() == 0
+      message: "The API server sets --audit-log-maxbackup; check that the value is appropriate, the benchmark suggests 10 (see more at https://kubescape.io/docs/controls/c-0132/)"

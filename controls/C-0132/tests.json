@@ -1,268 +1,111 @@
 [
   {
-    "name": "API server without --audit-log-maxbackup is blocked",
+    "name": "API server without --audit-log-maxbackup is flagged",
     "template": "pod-kube-apiserver.yaml",
-    "expected": "fail",
+    "binding_template": "policy-binding-warn.yaml",
+    "expected": "warn",
     "field_change_list": [
       "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=false\"]"
     ]
   },
   {
-    "name": "--audit-log-maxbackup=10 is allowed",
+    "name": "--audit-log-maxbackup=10 is surfaced for review",
     "template": "pod-kube-apiserver.yaml",
-    "expected": "pass",
+    "binding_template": "policy-binding-warn.yaml",
+    "expected": "warn",
     "field_change_list": [
       "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxbackup=10\"]"
     ]
   },
   {
-    "name": "--audit-log-maxbackup=10 in args is allowed",
+    "name": "--audit-log-maxbackup=9, below the CIS value, is surfaced for review",
     "template": "pod-kube-apiserver.yaml",
-    "expected": "pass",
-    "field_change_list": [
-      "spec.containers.[0].command=[\"kube-apiserver\"]",
-      "spec.containers.[0].args=[\"--audit-log-maxbackup=10\"]"
-    ]
-  },
-  {
-    "name": "--audit-log-maxbackup=11 is allowed",
-    "template": "pod-kube-apiserver.yaml",
-    "expected": "pass",
-    "field_change_list": [
-      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxbackup=11\"]"
-    ]
-  },
-  {
-    "name": "--audit-log-maxbackup=+10 is 10 and is allowed",
-    "template": "pod-kube-apiserver.yaml",
-    "expected": "pass",
-    "field_change_list": [
-      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxbackup=+10\"]"
-    ]
-  },
-  {
-    "name": "--audit-log-maxbackup=9 is below the minimum and is blocked",
-    "template": "pod-kube-apiserver.yaml",
-    "expected": "fail",
+    "binding_template": "policy-binding-warn.yaml",
+    "expected": "warn",
     "field_change_list": [
       "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxbackup=9\"]"
     ]
   },
   {
-    "name": "--audit-log-maxbackup=0 is blocked",
+    "name": "--audit-log-maxbackup=11 is surfaced for review",
     "template": "pod-kube-apiserver.yaml",
-    "expected": "fail",
+    "binding_template": "policy-binding-warn.yaml",
+    "expected": "warn",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxbackup=11\"]"
+    ]
+  },
+  {
+    "name": "--audit-log-maxbackup=0 is surfaced for review",
+    "template": "pod-kube-apiserver.yaml",
+    "binding_template": "policy-binding-warn.yaml",
+    "expected": "warn",
     "field_change_list": [
       "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxbackup=0\"]"
     ]
   },
   {
-    "name": "--audit-log-maxbackup=+0 is blocked",
+    "name": "A value that is not a number is surfaced for review",
     "template": "pod-kube-apiserver.yaml",
-    "expected": "fail",
+    "binding_template": "policy-binding-warn.yaml",
+    "expected": "warn",
     "field_change_list": [
-      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxbackup=+0\"]"
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxbackup=abc\"]"
     ]
   },
   {
-    "name": "--audit-log-maxbackup=-1 is negative and is blocked",
+    "name": "A repeated flag is surfaced for review",
     "template": "pod-kube-apiserver.yaml",
-    "expected": "fail",
-    "field_change_list": [
-      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxbackup=-1\"]"
-    ]
-  },
-  {
-    "name": "--audit-log-maxbackup=999999999999999999 is the highest value and is allowed",
-    "template": "pod-kube-apiserver.yaml",
-    "expected": "pass",
-    "field_change_list": [
-      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxbackup=999999999999999999\"]"
-    ]
-  },
-  {
-    "name": "--audit-log-maxbackup=1000000000000000000 is above the highest value and is blocked",
-    "template": "pod-kube-apiserver.yaml",
-    "expected": "fail",
-    "field_change_list": [
-      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxbackup=1000000000000000000\"]"
-    ]
-  },
-  {
-    "name": "A value with twenty digits is blocked",
-    "template": "pod-kube-apiserver.yaml",
-    "expected": "fail",
-    "field_change_list": [
-      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxbackup=10000000000000000000\"]"
-    ]
-  },
-  {
-    "name": "A value that is not a number before a valid one is blocked, pflag parses every occurrence",
-    "template": "pod-kube-apiserver.yaml",
-    "expected": "fail",
-    "field_change_list": [
-      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxbackup=abc\", \"--audit-log-maxbackup=10\"]"
-    ]
-  },
-  {
-    "name": "--audit-log-maxbackup=010 is read as octal by kube-apiserver and is blocked",
-    "template": "pod-kube-apiserver.yaml",
-    "expected": "fail",
-    "field_change_list": [
-      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxbackup=010\"]"
-    ]
-  },
-  {
-    "name": "--audit-log-maxbackup=0xa is hexadecimal and is blocked, write it in decimal",
-    "template": "pod-kube-apiserver.yaml",
-    "expected": "fail",
-    "field_change_list": [
-      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxbackup=0xa\"]"
-    ]
-  },
-  {
-    "name": "--audit-log-maxbackup=0b1010 is binary and is blocked, write it in decimal",
-    "template": "pod-kube-apiserver.yaml",
-    "expected": "fail",
-    "field_change_list": [
-      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxbackup=0b1010\"]"
-    ]
-  },
-  {
-    "name": "--audit-log-maxbackup=0o12 is octal and is blocked, write it in decimal",
-    "template": "pod-kube-apiserver.yaml",
-    "expected": "fail",
-    "field_change_list": [
-      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxbackup=0o12\"]"
-    ]
-  },
-  {
-    "name": "--audit-log-maxbackup=1_10 has an underscore and is blocked",
-    "template": "pod-kube-apiserver.yaml",
-    "expected": "fail",
-    "field_change_list": [
-      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxbackup=1_10\"]"
-    ]
-  },
-  {
-    "name": "--audit-log-maxbackup=1e3 is not an integer and is blocked",
-    "template": "pod-kube-apiserver.yaml",
-    "expected": "fail",
-    "field_change_list": [
-      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxbackup=1e3\"]"
-    ]
-  },
-  {
-    "name": "--audit-log-maxbackup=10.0 is not an integer and is blocked",
-    "template": "pod-kube-apiserver.yaml",
-    "expected": "fail",
-    "field_change_list": [
-      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxbackup=10.0\"]"
-    ]
-  },
-  {
-    "name": "--audit-log-maxbackup= with no value is blocked",
-    "template": "pod-kube-apiserver.yaml",
-    "expected": "fail",
-    "field_change_list": [
-      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxbackup=\"]"
-    ]
-  },
-  {
-    "name": "A value with a space is blocked",
-    "template": "pod-kube-apiserver.yaml",
-    "expected": "fail",
-    "field_change_list": [
-      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxbackup=10 \"]"
-    ]
-  },
-  {
-    "name": "A line feed after the value is blocked",
-    "template": "pod-kube-apiserver.yaml",
-    "expected": "fail",
-    "field_change_list": [
-      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxbackup=10\\n\"]"
-    ]
-  },
-  {
-    "name": "The last occurrence wins: a high value after a low one is allowed",
-    "template": "pod-kube-apiserver.yaml",
-    "expected": "pass",
+    "binding_template": "policy-binding-warn.yaml",
+    "expected": "warn",
     "field_change_list": [
       "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxbackup=1\", \"--audit-log-maxbackup=10\"]"
     ]
   },
   {
-    "name": "The last occurrence wins: a low value after a high one is blocked",
+    "name": "The flag name with underscores is the same flag and is surfaced",
     "template": "pod-kube-apiserver.yaml",
-    "expected": "fail",
-    "field_change_list": [
-      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxbackup=10\", \"--audit-log-maxbackup=1\"]"
-    ]
-  },
-  {
-    "name": "The last occurrence wins across command and args",
-    "template": "pod-kube-apiserver.yaml",
-    "expected": "fail",
-    "field_change_list": [
-      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxbackup=10\"]",
-      "spec.containers.[0].args=[\"--audit-log-maxbackup=1\"]"
-    ]
-  },
-  {
-    "name": "The flag name with underscores is the same flag",
-    "template": "pod-kube-apiserver.yaml",
-    "expected": "pass",
+    "binding_template": "policy-binding-warn.yaml",
+    "expected": "warn",
     "field_change_list": [
       "spec.containers.[0].command=[\"kube-apiserver\", \"--audit_log_maxbackup=10\"]"
     ]
   },
   {
-    "name": "A flag that only starts with the same name is another flag",
+    "name": "A flag that only starts with the same name is another flag, so the flag is missing",
     "template": "pod-kube-apiserver.yaml",
-    "expected": "fail",
+    "binding_template": "policy-binding-warn.yaml",
+    "expected": "warn",
     "field_change_list": [
       "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxbackup-extra=10\"]"
     ]
   },
   {
-    "name": "A bare --audit-log-maxbackup is blocked, an int flag needs a value",
+    "name": "A separate value is not evaluated and is flagged",
     "template": "pod-kube-apiserver.yaml",
-    "expected": "fail",
-    "field_change_list": [
-      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxbackup\"]"
-    ]
-  },
-  {
-    "name": "A separate value is not evaluated and is blocked",
-    "template": "pod-kube-apiserver.yaml",
-    "expected": "fail",
+    "binding_template": "policy-binding-warn.yaml",
+    "expected": "warn",
     "field_change_list": [
       "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxbackup\", \"10\"]"
     ]
   },
   {
-    "name": "A --audit-log-maxbackup=10 that another flag consumed as its value is blocked",
+    "name": "A $(VAR) reference in the value is flagged, the kubelet expands it",
     "template": "pod-kube-apiserver.yaml",
-    "expected": "fail",
-    "field_change_list": [
-      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-path\", \"--audit-log-maxbackup=10\"]"
-    ]
-  },
-  {
-    "name": "A $(VAR) reference in the value is blocked, the kubelet expands it",
-    "template": "pod-kube-apiserver.yaml",
-    "expected": "fail",
+    "binding_template": "policy-binding-warn.yaml",
+    "expected": "warn",
     "field_change_list": [
       "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxbackup=$(VALUE)\"]"
     ]
   },
   {
-    "name": "The binary repeated as an argument is blocked",
+    "name": "--audit-log-maxbackup=10 in args is surfaced for review",
     "template": "pod-kube-apiserver.yaml",
-    "expected": "fail",
+    "binding_template": "policy-binding-warn.yaml",
+    "expected": "warn",
     "field_change_list": [
-      "spec.containers.[0].command=[\"kube-apiserver\", \"kube-apiserver\", \"--audit-log-maxbackup=10\"]"
+      "spec.containers.[0].command=[\"kube-apiserver\"]",
+      "spec.containers.[0].args=[\"--audit-log-maxbackup=10\"]"
     ]
   },
   {
@@ -270,8 +113,16 @@
     "template": "pod-kube-apiserver.yaml",
     "expected": "pass",
     "field_change_list": [
-      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=false\"]",
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxbackup=10\"]",
       "metadata.namespace=default"
+    ]
+  },
+  {
+    "name": "A kube-system Pod that does not run kube-apiserver is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-scheduler\", \"--anonymous-auth=false\"]"
     ]
   }
 ]

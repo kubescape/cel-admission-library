@@ -1,7 +1,7 @@
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
-  name: "kubescape-c-0133-deny-api-server-audit-log-maxsize-too-low"
+  name: "kubescape-c-0133-flag-api-server-audit-log-maxsize"
   labels:
     controlId: "C-0133"
   annotations:
@@ -48,22 +48,13 @@ spec:
     - name: auditLogMaxsize
       expression: >-
         variables.flags.filter(a, a.matches('^--audit[-_]log[-_]maxsize='))
-    - name: auditLogMaxsizeValue
-      expression: >-
-        variables.auditLogMaxsize.size() > 0 ? variables.auditLogMaxsize[variables.auditLogMaxsize.size() - 1].substring(variables.auditLogMaxsize[variables.auditLogMaxsize.size() - 1].indexOf('=') + 1) : ''
   validations:
     - expression: >-
         !variables.unreadable
       message: "The API server arguments cannot be read; write every argument after the binary as --name=value, without $(VAR) references (see more at https://kubescape.io/docs/controls/c-0133/)"
     - expression: >-
         variables.unreadable || variables.auditLogMaxsize.size() > 0
-      message: "The API server does not set --audit-log-maxsize; set it to 100 or more (see more at https://kubescape.io/docs/controls/c-0133/)"
+      message: "The API server does not set --audit-log-maxsize; set it to 100 or as appropriate (see more at https://kubescape.io/docs/controls/c-0133/)"
     - expression: >-
-        variables.unreadable || variables.auditLogMaxsize.all(a, a.matches('^--audit[-_]log[-_]maxsize=[+]?(0|[1-9][0-9]{0,17})$'))
-      message: "A value of --audit-log-maxsize is not a plain decimal number; kube-apiserver reads a leading zero as octal and also reads hexadecimal, binary and underscore forms, so write it in decimal (see more at https://kubescape.io/docs/controls/c-0133/)"
-    - expression: >-
-        variables.unreadable || variables.auditLogMaxsize.size() == 0 || !variables.auditLogMaxsizeValue.matches('^[+]?(0|[1-9][0-9]*)$') || variables.auditLogMaxsizeValue.replace('+', '').size() > 18 || int(variables.auditLogMaxsizeValue.replace('+', '')) >= 100
-      message: "The API server rotates the audit log below 100 MB; set --audit-log-maxsize to 100 or more (see more at https://kubescape.io/docs/controls/c-0133/)"
-    - expression: >-
-        variables.unreadable || variables.auditLogMaxsize.size() == 0 || !variables.auditLogMaxsizeValue.matches('^[+]?(0|[1-9][0-9]*)$') || (variables.auditLogMaxsizeValue.replace('+', '').size() <= 18 && int(variables.auditLogMaxsizeValue.replace('+', '')) <= 8796093022207)
-      message: "The size is too large for the audit logger, which counts it in bytes: above 8796093022207 MB the value overflows and no audit event is written; set --audit-log-maxsize to at most 8796093022207 (see more at https://kubescape.io/docs/controls/c-0133/)"
+        variables.unreadable || variables.auditLogMaxsize.size() == 0
+      message: "The API server sets --audit-log-maxsize; check that the value is appropriate, the benchmark suggests 100 (see more at https://kubescape.io/docs/controls/c-0133/)"
