@@ -20,8 +20,10 @@ Mounting the container runtime socket (Unix socket) of the node lets a container
 ## What does this policy do:
 This policy denies a resource when any of its `hostPath` volumes has a `path` equal to one of these container runtime paths:
 
-* Docker: `/var/run/docker.sock`, `/run/docker.sock`, `/var/run/docker`
+* Docker: `/var/run/docker.sock`, `/run/docker.sock`, `/var/run/docker`, `/run/docker`
 * containerd: `/run/containerd/containerd.sock`, `/var/run/containerd/containerd.sock`
+* containerd of K3s: `/run/k3s/containerd/containerd.sock`, `/var/run/k3s/containerd/containerd.sock`
+* cri-dockerd: `/run/cri-dockerd.sock`, `/var/run/cri-dockerd.sock`
 * CRI-O: `/var/run/crio/crio.sock`, `/run/crio/crio.sock`
 
 The path has to match exactly, so mounting a parent directory such as `/var/run` or `/run/containerd` is not denied by this policy. `hostPath` volumes with other paths, and volumes of other types, are allowed.

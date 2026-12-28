@@ -128,5 +128,138 @@
             "spec.jobTemplate.spec.template.spec.volumes.[0].emptyDir=null",
             "spec.jobTemplate.spec.template.spec.volumes.[0].hostPath.path=/var/log"
         ]
+    },
+    {
+        "name": "Pod having hostPath volume and path /run/k3s/containerd/containerd.sock is blocked",
+        "template": "pod.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "spec.volumes.[0].hostPath.path=/run/k3s/containerd/containerd.sock"
+        ]
+    },
+    {
+        "name": "Pod having hostPath volume and path /var/run/k3s/containerd/containerd.sock is blocked",
+        "template": "pod.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "spec.volumes.[0].hostPath.path=/var/run/k3s/containerd/containerd.sock"
+        ]
+    },
+    {
+        "name": "Pod having hostPath volume and path /run/cri-dockerd.sock is blocked",
+        "template": "pod.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "spec.volumes.[0].hostPath.path=/run/cri-dockerd.sock"
+        ]
+    },
+    {
+        "name": "Pod having hostPath volume and path /var/run/cri-dockerd.sock is blocked",
+        "template": "pod.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "spec.volumes.[0].hostPath.path=/var/run/cri-dockerd.sock"
+        ]
+    },
+    {
+        "name": "Pod having hostPath volume and path /run/docker is blocked",
+        "template": "pod.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "spec.volumes.[0].hostPath.path=/run/docker"
+        ]
+    },
+    {
+        "name": "Deployment having hostPath volume and path /run/k3s/containerd/containerd.sock is blocked",
+        "template": "deployment.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "spec.template.spec.volumes.[0].hostPath.path=/run/k3s/containerd/containerd.sock"
+        ]
+    },
+    {
+        "name": "Deployment having hostPath volume and path /var/run/k3s/containerd/containerd.sock is blocked",
+        "template": "deployment.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "spec.template.spec.volumes.[0].hostPath.path=/var/run/k3s/containerd/containerd.sock"
+        ]
+    },
+    {
+        "name": "Deployment having hostPath volume and path /run/cri-dockerd.sock is blocked",
+        "template": "deployment.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "spec.template.spec.volumes.[0].hostPath.path=/run/cri-dockerd.sock"
+        ]
+    },
+    {
+        "name": "Deployment having hostPath volume and path /var/run/cri-dockerd.sock is blocked",
+        "template": "deployment.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "spec.template.spec.volumes.[0].hostPath.path=/var/run/cri-dockerd.sock"
+        ]
+    },
+    {
+        "name": "Deployment having hostPath volume and path /run/docker is blocked",
+        "template": "deployment.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "spec.template.spec.volumes.[0].hostPath.path=/run/docker"
+        ]
+    },
+    {
+        "name": "CronJob having hostPath volume and path /run/k3s/containerd/containerd.sock is blocked",
+        "template": "cronjob.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "spec.jobTemplate.spec.template.spec.volumes.[0].emptyDir=null",
+            "spec.jobTemplate.spec.template.spec.volumes.[0].hostPath.path=/run/k3s/containerd/containerd.sock"
+        ]
+    },
+    {
+        "name": "CronJob having hostPath volume and path /var/run/k3s/containerd/containerd.sock is blocked",
+        "template": "cronjob.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "spec.jobTemplate.spec.template.spec.volumes.[0].emptyDir=null",
+            "spec.jobTemplate.spec.template.spec.volumes.[0].hostPath.path=/var/run/k3s/containerd/containerd.sock"
+        ]
+    },
+    {
+        "name": "CronJob having hostPath volume and path /run/cri-dockerd.sock is blocked",
+        "template": "cronjob.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "spec.jobTemplate.spec.template.spec.volumes.[0].emptyDir=null",
+            "spec.jobTemplate.spec.template.spec.volumes.[0].hostPath.path=/run/cri-dockerd.sock"
+        ]
+    },
+    {
+        "name": "CronJob having hostPath volume and path /var/run/cri-dockerd.sock is blocked",
+        "template": "cronjob.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "spec.jobTemplate.spec.template.spec.volumes.[0].emptyDir=null",
+            "spec.jobTemplate.spec.template.spec.volumes.[0].hostPath.path=/var/run/cri-dockerd.sock"
+        ]
+    },
+    {
+        "name": "CronJob having hostPath volume and path /run/docker is blocked",
+        "template": "cronjob.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "spec.jobTemplate.spec.template.spec.volumes.[0].emptyDir=null",
+            "spec.jobTemplate.spec.template.spec.volumes.[0].hostPath.path=/run/docker"
+        ]
+    },
+    {
+        "name": "Pod having hostPath volume and path /var/lib/cri-dockerd is allowed",
+        "template": "pod.yaml",
+        "expected": "pass",
+        "field_change_list": [
+            "spec.volumes.[0].hostPath.path=/var/lib/cri-dockerd"
+        ]
     }
 ]
