@@ -63,6 +63,7 @@ try:
         template = test['template']
         field_change_list = test['field_change_list'] if 'field_change_list' in test else []
         expected = test['expected']
+        expected_message = test.get('expected_message')
         binding_template = test['binding_template'] if 'binding_template' in test else 'policy-binding.yaml'
         param_template = test['param_template'] if 'param_template' in test else 'default-control-configuration.yaml'
         connect = test.get('connect')
@@ -241,6 +242,8 @@ try:
             valid_expected = {'pass', 'fail', 'warn'}
             if expected not in valid_expected:
                 print(colored('Test failed: unsupported expected value "' + str(expected) + '"','red'))
+            elif expected_message is not None and expected == 'pass':
+                print(colored('Test failed: expected_message needs "expected" to be "fail" or "warn"','red'))
             elif expected == 'pass' and result != 0:
                 print(colored('Test failed: expected to pass but failed','red'))
                 print(proc.stderr)
@@ -254,6 +257,9 @@ try:
                 print(proc.stderr)
             elif expected == 'warn' and result == 0 and policy_name not in proc.stderr:
                 print(colored('Test failed: expected VAP warning from "' + policy_name + '" but none was emitted','red'))
+                print(proc.stderr)
+            elif expected_message is not None and expected_message not in proc.stderr:
+                print(colored('Test failed: expected the message "' + expected_message + '" but got a different one','red'))
                 print(proc.stderr)
             else:
                 test_passed = True

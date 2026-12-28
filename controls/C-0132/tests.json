@@ -4,6 +4,7 @@
     "template": "pod-kube-apiserver.yaml",
     "binding_template": "policy-binding-warn.yaml",
     "expected": "warn",
+    "expected_message": "The API server does not set --audit-log-maxbackup;",
     "field_change_list": [
       "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=false\"]"
     ]
@@ -13,6 +14,7 @@
     "template": "pod-kube-apiserver.yaml",
     "binding_template": "policy-binding-warn.yaml",
     "expected": "warn",
+    "expected_message": "The API server sets --audit-log-maxbackup;",
     "field_change_list": [
       "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxbackup=10\"]"
     ]
@@ -22,6 +24,7 @@
     "template": "pod-kube-apiserver.yaml",
     "binding_template": "policy-binding-warn.yaml",
     "expected": "warn",
+    "expected_message": "The API server sets --audit-log-maxbackup;",
     "field_change_list": [
       "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxbackup=9\"]"
     ]
@@ -31,6 +34,7 @@
     "template": "pod-kube-apiserver.yaml",
     "binding_template": "policy-binding-warn.yaml",
     "expected": "warn",
+    "expected_message": "The API server sets --audit-log-maxbackup;",
     "field_change_list": [
       "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxbackup=11\"]"
     ]
@@ -40,6 +44,7 @@
     "template": "pod-kube-apiserver.yaml",
     "binding_template": "policy-binding-warn.yaml",
     "expected": "warn",
+    "expected_message": "The API server sets --audit-log-maxbackup;",
     "field_change_list": [
       "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxbackup=0\"]"
     ]
@@ -49,6 +54,7 @@
     "template": "pod-kube-apiserver.yaml",
     "binding_template": "policy-binding-warn.yaml",
     "expected": "warn",
+    "expected_message": "The API server sets --audit-log-maxbackup;",
     "field_change_list": [
       "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxbackup=abc\"]"
     ]
@@ -58,6 +64,7 @@
     "template": "pod-kube-apiserver.yaml",
     "binding_template": "policy-binding-warn.yaml",
     "expected": "warn",
+    "expected_message": "The API server sets --audit-log-maxbackup;",
     "field_change_list": [
       "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxbackup=1\", \"--audit-log-maxbackup=10\"]"
     ]
@@ -67,6 +74,7 @@
     "template": "pod-kube-apiserver.yaml",
     "binding_template": "policy-binding-warn.yaml",
     "expected": "warn",
+    "expected_message": "The API server sets --audit-log-maxbackup;",
     "field_change_list": [
       "spec.containers.[0].command=[\"kube-apiserver\", \"--audit_log_maxbackup=10\"]"
     ]
@@ -76,6 +84,7 @@
     "template": "pod-kube-apiserver.yaml",
     "binding_template": "policy-binding-warn.yaml",
     "expected": "warn",
+    "expected_message": "The API server does not set --audit-log-maxbackup;",
     "field_change_list": [
       "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxbackup-extra=10\"]"
     ]
@@ -85,6 +94,7 @@
     "template": "pod-kube-apiserver.yaml",
     "binding_template": "policy-binding-warn.yaml",
     "expected": "warn",
+    "expected_message": "The API server arguments cannot be read;",
     "field_change_list": [
       "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxbackup\", \"10\"]"
     ]
@@ -94,6 +104,7 @@
     "template": "pod-kube-apiserver.yaml",
     "binding_template": "policy-binding-warn.yaml",
     "expected": "warn",
+    "expected_message": "The API server arguments cannot be read;",
     "field_change_list": [
       "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxbackup=$(VALUE)\"]"
     ]
@@ -103,6 +114,7 @@
     "template": "pod-kube-apiserver.yaml",
     "binding_template": "policy-binding-warn.yaml",
     "expected": "warn",
+    "expected_message": "The API server sets --audit-log-maxbackup;",
     "field_change_list": [
       "spec.containers.[0].command=[\"kube-apiserver\"]",
       "spec.containers.[0].args=[\"--audit-log-maxbackup=10\"]"

@@ -91,6 +91,18 @@ elif cmd == 'apply':
                     state['resources'][key] = obj
             else:
                 state['resources'][key] = obj
+elif cmd == '--dry-run=server':
+    if os.environ.get('WARN_MESSAGE'):
+        sys.stderr.write(
+            "Warning: Validation failed for ValidatingAdmissionPolicy 'kubescape-c-test-policy' "
+            "with binding 'kubescape-c-test-policy-binding': " + os.environ['WARN_MESSAGE'] + '\n'
+        )
+    elif os.environ.get('DENY_MESSAGE'):
+        sys.stderr.write(
+            "The pods \"test-pod\" is invalid: : ValidatingAdmissionPolicy 'kubescape-c-test-policy' "
+            "with binding 'kubescape-c-test-policy-binding' denied request: " + os.environ['DENY_MESSAGE'] + '\n'
+        )
+        rc = 1
 elif cmd == 'get':
     target = flag_value('-f')
     obj = yaml.safe_load(Path(target).read_text())
@@ -365,6 +377,33 @@ class RunControlTestsCleanupTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('only one of connect, resize and job_from_cronjob', result.stdout)
         self.assertEqual(state['namespaces'], [])
+
+    def run_expected_message(self, expected, expected_message, **extra_env):
+        result, _ = self.run_runner([{
+            'name': 'Message test',
+            'template': 'pod.yaml',
+            'expected': expected,
+            'expected_message': expected_message,
+        }], **extra_env)
+        return result
+
+    def test_expected_message_matches_warning_or_denial(self):
+        for expected, variable in (('warn', 'WARN_MESSAGE'), ('fail', 'DENY_MESSAGE')):
+            with self.subTest(expected=expected):
+                result = self.run_expected_message(expected, 'the flag is not set', **{variable: 'the flag is not set; set it'})
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_expected_message_rejects_another_message_of_the_policy(self):
+        for expected, variable in (('warn', 'WARN_MESSAGE'), ('fail', 'DENY_MESSAGE')):
+            with self.subTest(expected=expected):
+                result = self.run_expected_message(expected, 'the flag is not set', **{variable: 'the flag is set; check it'})
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('expected the message "the flag is not set" but got a different one', result.stdout)
+
+    def test_expected_message_cannot_be_used_with_pass(self):
+        result = self.run_expected_message('pass', 'the flag is not set')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('expected_message needs "expected" to be "fail" or "warn"', result.stdout)
 
     def test_failure_before_applying_policy_leaves_preexisting_policy_untouched(self):
         preexisting = {
