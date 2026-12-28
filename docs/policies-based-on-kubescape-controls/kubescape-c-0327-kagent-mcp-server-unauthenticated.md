@@ -27,7 +27,9 @@ List the affected servers before you roll back:
 ```bash
 kubectl get remotemcpservers.api.kagent.dev -A -o json | jq -r '.items[]
   | select(.spec.tokenExchange)
-  | select(any(.spec.headersFrom[]?; .name | test("^authorization$|api-?key|token$"; "i")) | not)
+  | select(any(.spec.headersFrom[]?;
+      (.name | test("^authorization$|api-?key|token$"; "i"))
+      and ((.value // "") != "" or .valueFrom != null)) | not)
   | "\(.metadata.namespace)/\(.metadata.name)"'
 ```
 
