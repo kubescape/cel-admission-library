@@ -20,5 +20,26 @@ This Policy denies a RemoteMCPServer unless at least one of these holds:
 
 If the server is only reachable through a service mesh that enforces mTLS, record a risk acceptance instead.
 
+## Rolling back to a version without `tokenExchange` support:
+Earlier versions of this policy do not recognize `spec.tokenExchange`. If you roll back to one with a `Deny` binding in place, a server that authenticates only with `tokenExchange` stays in the cluster, but later updates to it are denied, even a label change, until it uses another accepted method. Deleting it still works.
+
+List the affected servers before you roll back:
+```bash
+kubectl get remotemcpservers.api.kagent.dev -A -o json | jq -r '.items[]
+  | select(.spec.tokenExchange)
+  | select(any(.spec.headersFrom[]?;
+      (.name | test("^authorization$|api-?key|token$"; "i"))
+      and ((.value // "") != "" or .valueFrom != null)) | not)
+  | "\(.metadata.namespace)/\(.metadata.name)"'
+```
+
+Then do one of the following:
+* Keep, or restore, the version of this policy that supports `tokenExchange`. The servers need no changes.
+* Move each server to a method the earlier version accepts, if the MCP server supports it. This works before or after the rollback. Kagent allows only one of `actorJwt`, `tokenExchange` and `tokenPassthrough`, so remove `tokenExchange` in the same update. For example, to switch to `actorJwt`:
+```bash
+kubectl -n <namespace> patch remotemcpservers.api.kagent.dev <name> --type=merge \
+  -p '{"spec":{"tokenExchange":null,"actorJwt":{"audiences":["<audience>"]}}}'
+```
+
 ## Implementing this policy in the Cluster:
 [Refer here for using the policy in the cluster](https://github.com/kubescape/cel-admission-library#using-the-library)
