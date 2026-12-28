@@ -1,0 +1,34 @@
+[
+  {
+    "name": "Deployment with no strategy is allowed",
+    "template": "deployment.yaml",
+    "expected": "pass",
+    "field_change_list": []
+  },
+  {
+    "name": "Deployment with a RollingUpdate strategy is allowed",
+    "template": "deployment.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.strategy.type=RollingUpdate"
+    ]
+  },
+  {
+    "name": "Deployment with RollingUpdate parameters is allowed",
+    "template": "deployment.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.strategy.type=RollingUpdate",
+      "spec.strategy.rollingUpdate.maxSurge=1",
+      "spec.strategy.rollingUpdate.maxUnavailable=0"
+    ]
+  },
+  {
+    "name": "Deployment with a Recreate strategy is blocked",
+    "template": "deployment.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.strategy.type=Recreate"
+    ]
+  }
+]

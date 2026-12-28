@@ -1,0 +1,56 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: "kubescape-c-0128-deny-api-server-secure-port-disabled"
+  labels:
+    controlId: "C-0128"
+  annotations:
+    controlUrl: "https://kubescape.io/docs/controls/c-0128/"
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+    - apiGroups:   [""]
+      apiVersions: ["v1"]
+      operations:  ["CREATE", "UPDATE"]
+      resources:   ["pods"]
+  matchConditions:
+    # The API server Pod, as the Rego rule identifies it: a Pod in kube-system
+    # with a single container whose first command word ends in kube-apiserver.
+    - name: is-api-server
+      expression: >-
+        object.metadata.namespace == 'kube-system' &&
+        object.spec.containers.size() == 1 &&
+        has(object.spec.containers[0].command) &&
+        object.spec.containers[0].command.size() > 0 &&
+        object.spec.containers[0].command[0].endsWith('kube-apiserver')
+  variables:
+    # The flags of the container: command and args together, because kubeadm
+    # puts them in command while RKE2 passes them through args.
+    - name: flags
+      expression: >-
+        object.spec.containers[0].command +
+        (has(object.spec.containers[0].args) ? object.spec.containers[0].args : [])
+    # A flag written as "--name value" makes pflag take the next argument as the
+    # value, but which flags take a value is not known here. Without that, a
+    # value such as "--enable-admission-plugins=NodeRestriction" after
+    # "--audit-log-path" cannot be told from a real flag. So every argument after
+    # the binary has to be written as --name=value, and the policy denies a Pod
+    # that is not. The binary is the one argument allowed to not match, counted
+    # by position: the number of arguments that do not match has to be exactly one.
+    # The kubelet expands $(VAR) in command and args before it starts the API
+    # server, so an argument with one has a value the policy cannot see.
+    - name: unreadable
+      expression: >-
+        variables.flags.filter(a, !a.matches('^--[^=]+=')).size() != (object.spec.containers[0].command[0].matches('^--[^=]+=') ? 0 : 1) ||
+        variables.flags.exists(a, a.contains('$('))
+    - name: securePort
+      expression: >-
+        variables.flags.filter(a, a.matches('^--secure[-_]port(=|$)'))
+  validations:
+    - expression: >-
+        !variables.unreadable
+      message: "The API server arguments cannot be read; write every argument after the binary as --name=value, without $(VAR) references (see more at https://kubescape.io/docs/controls/c-0128/)"
+    - expression: >-
+        variables.unreadable || !(variables.securePort.size() > 0 && variables.securePort[variables.securePort.size() - 1].matches('^--secure[-_]port=[+-]?0((_?0)*|[xX]_?0(_?0)*|[bB]_?0(_?0)*|[oO]_?0(_?0)*)$'))
+      message: "The API server serves no secure port; set --secure-port to a port other than 0 (see more at https://kubescape.io/docs/controls/c-0128/)"

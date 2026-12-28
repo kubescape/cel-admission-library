@@ -1,0 +1,203 @@
+[
+  {
+    "name": "API server with --anonymous-auth=false is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass"
+  },
+  {
+    "name": "API server with --anonymous-auth=true is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=true\"]"
+    ]
+  },
+  {
+    "name": "API server with --anonymous-auth=1 is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=1\"]"
+    ]
+  },
+  {
+    "name": "API server with --anonymous-auth=T is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=T\"]"
+    ]
+  },
+  {
+    "name": "API server with a bare --anonymous-auth is blocked, it means true",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth\"]"
+    ]
+  },
+  {
+    "name": "API server without the flag is blocked, it defaults to true",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--secure-port=6443\"]"
+    ]
+  },
+  {
+    "name": "API server with --anonymous-auth=0 is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=0\"]"
+    ]
+  },
+  {
+    "name": "API server with --anonymous-auth=False is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=False\"]"
+    ]
+  },
+  {
+    "name": "The last occurrence wins: true then false is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=true\", \"--anonymous-auth=false\"]"
+    ]
+  },
+  {
+    "name": "The last occurrence wins: false then true is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=false\", \"--anonymous-auth=true\"]"
+    ]
+  },
+  {
+    "name": "Flags in args are read: RKE2 style with false is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\"]",
+      "spec.containers.[0].args=[\"--anonymous-auth=false\"]"
+    ]
+  },
+  {
+    "name": "Flags in args are read: RKE2 style with true is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\"]",
+      "spec.containers.[0].args=[\"--anonymous-auth=true\"]"
+    ]
+  },
+  {
+    "name": "An args flag overrides a command flag",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=false\"]",
+      "spec.containers.[0].args=[\"--anonymous-auth=true\"]"
+    ]
+  },
+  {
+    "name": "A longer flag name is not --anonymous-auth: still blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth-extra=false\"]"
+    ]
+  },
+  {
+    "name": "A full path to the binary still identifies the API server",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"/usr/local/bin/kube-apiserver\", \"--anonymous-auth=true\"]"
+    ]
+  },
+  {
+    "name": "A Pod outside kube-system is not the API server and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=true\"]",
+      "metadata.namespace=default"
+    ]
+  },
+  {
+    "name": "A Pod that is not the API server is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-scheduler\", \"--anonymous-auth=true\"]"
+    ]
+  },
+  {
+    "name": "An argument consumed by another flag cannot be told from a flag and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-path\", \"--anonymous-auth=false\"]"
+    ]
+  },
+  {
+    "name": "The binary repeated as an argument is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"kube-apiserver\", \"--anonymous-auth=false\"]"
+    ]
+  },
+  {
+    "name": "The flag name with underscores is the same flag and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous_auth=false\"]"
+    ]
+  },
+  {
+    "name": "The flag name with underscores is the same flag and true is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous_auth=true\"]"
+    ]
+  },
+  {
+    "name": "A value that is not a boolean is blocked, only a false spelling passes",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=maybe\"]"
+    ]
+  },
+  {
+    "name": "An empty --anonymous-auth= is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=\"]"
+    ]
+  },
+  {
+    "name": "A $(VAR) reference is blocked, the kubelet can expand it to true",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=$(ANON)\"]"
+    ]
+  },
+  {
+    "name": "API server with --anonymous-auth=f is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=f\"]"
+    ]
+  }
+]

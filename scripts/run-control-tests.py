@@ -247,29 +247,42 @@ def is_vap_denial(stderr):
 
 
 def vap_denial_name(stderr):
-    # Typical kubectl error: ValidatingAdmissionPolicy '<name>' ... denied request
-    m = re.search(r"ValidatingAdmissionPolicy '([^']+)'.*denied request", stderr, re.DOTALL)
+    # Match strictly within a single line so a warning line from an installed
+    # policy cannot capture a subsequent denial line from the candidate policy.
+    m = re.search(r"ValidatingAdmissionPolicy '([^']+)'[^\r\n]*denied request", stderr)
     if m:
         return m.group(1)
     if not is_vap_denial(stderr):
         return None
-    # Fallback to an explicit policy-name token only for actual denial messages.
-    m = re.search(r"\b(kubescape-c-[0-9a-z-]+)\b", stderr)
-    return m.group(1) if m else None
+    # Fallback to an explicit policy-name token only on non-warning denial lines.
+    for line in stderr.splitlines():
+        low = line.lower()
+        if line.lstrip().lower().startswith('warning:'):
+            continue
+        if 'denied request' in low or ('is forbidden' in low and 'validatingadmissionpolicy' in low):
+            m = re.search(r"\b(kubescape-c-[0-9a-z-]+)\b", line)
+            if m:
+                return m.group(1)
+    return None
 
 
 def vap_denied_by(stderr, name):
     return vap_denial_name(stderr) == name
 
 
-def vap_warning_name(stderr):
-    m = re.search(r"Validation failed for ValidatingAdmissionPolicy '([^']+)'", stderr)
-    if m:
-        return m.group(1)
+def vap_warning_names(stderr):
+    names = re.findall(r"Validation failed for ValidatingAdmissionPolicy '([^']+)'", stderr)
+    if names:
+        return names
     if 'warning' not in stderr.lower():
-        return None
-    m = re.search(r"\b(kubescape-c-[0-9a-z-]+)\b", stderr)
-    return m.group(1) if m else None
+        return []
+    warning_lines = [line for line in stderr.splitlines() if 'warning' in line.lower()]
+    return re.findall(r"\b(kubescape-c-[0-9a-z-]+)\b", '\n'.join(warning_lines))
+
+
+def vap_warning_name(stderr):
+    names = vap_warning_names(stderr)
+    return names[0] if names else None
 
 
 def classify_result(proc, policy_name, release_policy_name):
@@ -326,6 +339,7 @@ try:
         template = test['template']
         field_change_list = test['field_change_list'] if 'field_change_list' in test else []
         expected = test['expected']
+        expected_message = test.get('expected_message')
         binding_template = test['binding_template'] if 'binding_template' in test else 'policy-binding.yaml'
         param_template = test['param_template'] if 'param_template' in test else 'default-control-configuration.yaml'
         connect = test.get('connect')
@@ -538,6 +552,8 @@ try:
             valid_expected = {'pass', 'fail', 'warn'}
             if expected not in valid_expected:
                 print(colored('Test failed: unsupported expected value "' + str(expected) + '"','red'))
+            elif expected_message is not None and expected == 'pass':
+                print(colored('Test failed: expected_message needs "expected" to be "fail" or "warn"','red'))
             elif expected == 'pass':
                 if result == 0:
                     test_passed = True
@@ -558,8 +574,12 @@ try:
                 if result == 0:
                     print(colored('Test failed: expected to fail but passed','red'))
                 elif result == 'denied_candidate':
-                    test_passed = True
-                    print(colored('Test passed!','green'))
+                    if expected_message is not None and expected_message not in proc.stderr:
+                        print(colored('Test failed: expected the message "' + expected_message + '" but got a different one','red'))
+                        print(proc.stderr)
+                    else:
+                        test_passed = True
+                        print(colored('Test passed!','green'))
                 elif result == 'denied_release':
                     print(colored('Test failed: candidate not verified (denied by installed policy "' + release_policy_name + '"); cannot prove "' + policy_name + '" would deny','red'))
                     print(proc.stderr)
@@ -569,8 +589,12 @@ try:
                 else:
                     denied_by = vap_denial_name(proc.stderr)
                     if denied_by == policy_name:
-                        test_passed = True
-                        print(colored('Test passed!','green'))
+                        if expected_message is not None and expected_message not in proc.stderr:
+                            print(colored('Test failed: expected the message "' + expected_message + '" but got a different one','red'))
+                            print(proc.stderr)
+                        else:
+                            test_passed = True
+                            print(colored('Test passed!','green'))
                     elif denied_by == release_policy_name:
                         print(colored('Test failed: candidate not verified (denied by installed policy "' + release_policy_name + '"); cannot prove "' + policy_name + '" would deny','red'))
                         print(proc.stderr)
@@ -585,15 +609,19 @@ try:
                     print(colored('Test failed: expected to pass with a warning but failed','red'))
                     print(proc.stderr)
                 else:
-                    warned_by = vap_warning_name(proc.stderr)
-                    if warned_by == policy_name:
-                        test_passed = True
-                        print(colored('Test passed!','green'))
-                    elif warned_by == release_policy_name:
+                    warned_by = vap_warning_names(proc.stderr)
+                    if policy_name in warned_by:
+                        if expected_message is not None and expected_message not in proc.stderr:
+                            print(colored('Test failed: expected the message "' + expected_message + '" but got a different one','red'))
+                            print(proc.stderr)
+                        else:
+                            test_passed = True
+                            print(colored('Test passed!','green'))
+                    elif release_policy_name in warned_by:
                         print(colored('Test failed: candidate not verified (warning from installed policy "' + release_policy_name + '"); cannot prove "' + policy_name + '" would warn','red'))
                         print(proc.stderr)
                     elif warned_by:
-                        print(colored('Test failed: expected VAP warning from "' + policy_name + '" but got warning from "' + warned_by + '"','red'))
+                        print(colored('Test failed: expected VAP warning from "' + policy_name + '" but got warning from "' + warned_by[0] + '"','red'))
                         print(proc.stderr)
                     else:
                         print(colored('Test failed: expected VAP warning from "' + policy_name + '" but none was emitted','red'))

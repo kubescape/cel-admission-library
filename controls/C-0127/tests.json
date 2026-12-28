@@ -1,0 +1,253 @@
+[
+  {
+    "name": "No plugin flag at all: the plugin is not enabled",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=false\"]"
+    ]
+  },
+  {
+    "name": "--enable-admission-plugins with NodeRestriction alone",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=NodeRestriction\"]"
+    ]
+  },
+  {
+    "name": "NodeRestriction in a list",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=EventRateLimit,NodeRestriction\"]"
+    ]
+  },
+  {
+    "name": "NodeRestriction first in a list",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=NodeRestriction,EventRateLimit\"]"
+    ]
+  },
+  {
+    "name": "NodeRestriction in args",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\"]",
+      "spec.containers.[0].args=[\"--enable-admission-plugins=NodeRestriction\"]"
+    ]
+  },
+  {
+    "name": "--enable-admission-plugins without NodeRestriction",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=EventRateLimit\"]"
+    ]
+  },
+  {
+    "name": "A plugin whose name only starts with NodeRestriction",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=NodeRestrictionX\"]"
+    ]
+  },
+  {
+    "name": "A plugin whose name only ends with NodeRestriction",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=NotNodeRestriction\"]"
+    ]
+  },
+  {
+    "name": "Plugin names are case sensitive: noderestriction is not NodeRestriction",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=noderestriction\"]"
+    ]
+  },
+  {
+    "name": "The plugins of repeated flags add up: NodeRestriction then EventRateLimit",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=NodeRestriction\", \"--enable-admission-plugins=EventRateLimit\"]"
+    ]
+  },
+  {
+    "name": "The plugins of repeated flags add up: EventRateLimit then NodeRestriction",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=EventRateLimit\", \"--enable-admission-plugins=NodeRestriction\"]"
+    ]
+  },
+  {
+    "name": "Repeated flags without NodeRestriction",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=EventRateLimit\", \"--enable-admission-plugins=Other\"]"
+    ]
+  },
+  {
+    "name": "The flag name with underscores is the same flag",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable_admission_plugins=NodeRestriction\"]"
+    ]
+  },
+  {
+    "name": "A flag that only starts with the same name is another flag",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins-extra=NodeRestriction\"]"
+    ]
+  },
+  {
+    "name": "An empty --enable-admission-plugins= lists no plugin",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=\"]"
+    ]
+  },
+  {
+    "name": "A trailing comma still lists NodeRestriction",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=NodeRestriction,\"]"
+    ]
+  },
+  {
+    "name": "A separate value is not evaluated and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins\", \"NodeRestriction\"]"
+    ]
+  },
+  {
+    "name": "A NodeRestriction that another flag consumed as its value is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-path\", \"--enable-admission-plugins=NodeRestriction\"]"
+    ]
+  },
+  {
+    "name": "A CSV-quoted list is blocked, it is not parsed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=\\\"EventRateLimit,NodeRestriction\\\"\"]"
+    ]
+  },
+  {
+    "name": "A CSV-quoted NodeRestriction inside a mixed list is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=EventRateLimit,\\\"NodeRestriction\\\"\"]"
+    ]
+  },
+  {
+    "name": "A $(VAR) reference in the flag is blocked, the kubelet expands it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=$(PLUGINS)\"]"
+    ]
+  },
+  {
+    "name": "A line feed after NodeRestriction is blocked, pflag drops it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=NodeRestriction\\n\"]"
+    ]
+  },
+  {
+    "name": "A CRLF after NodeRestriction is blocked, pflag drops it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=NodeRestriction\\r\\n\"]"
+    ]
+  },
+  {
+    "name": "A carriage return after NodeRestriction is blocked, pflag drops it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=NodeRestriction\\r\"]"
+    ]
+  },
+  {
+    "name": "A line feed after the list is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=EventRateLimit,NodeRestriction\\n\"]"
+    ]
+  },
+  {
+    "name": "A line feed before NodeRestriction is blocked, pflag drops it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=\\nNodeRestriction\"]"
+    ]
+  },
+  {
+    "name": "Text after a line feed is blocked, pflag ignores it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--enable-admission-plugins=EventRateLimit\\nNodeRestriction\"]"
+    ]
+  },
+  {
+    "name": "A line feed in args is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\"]",
+      "spec.containers.[0].args=[\"--enable-admission-plugins=NodeRestriction\\n\"]"
+    ]
+  },
+  {
+    "name": "The binary repeated as an argument is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"kube-apiserver\", \"--enable-admission-plugins=NodeRestriction\"]"
+    ]
+  },
+  {
+    "name": "A Pod outside kube-system is not the API server and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=false\"]",
+      "metadata.namespace=default"
+    ]
+  },
+  {
+    "name": "NodeRestriction in --disable-admission-plugins does not enable it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--disable-admission-plugins=NodeRestriction\"]"
+    ]
+  }
+]

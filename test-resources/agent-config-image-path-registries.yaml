@@ -1,0 +1,8 @@
+apiVersion: kubescape.io/v1
+kind: ControlConfiguration
+metadata:
+  name: agent-test-config
+settings:
+  imageRepositoryAllowList:
+  - gcr.io/team/
+  - registry.example.com/org

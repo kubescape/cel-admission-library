@@ -1,0 +1,237 @@
+[
+  {
+    "name": "API server without --profiling uses the default, true, and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=false\"]"
+    ]
+  },
+  {
+    "name": "--profiling=false is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--profiling=false\"]"
+    ]
+  },
+  {
+    "name": "--profiling=false in args is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\"]",
+      "spec.containers.[0].args=[\"--profiling=false\"]"
+    ]
+  },
+  {
+    "name": "--profiling=true is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--profiling=true\"]"
+    ]
+  },
+  {
+    "name": "--profiling=0 is false and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--profiling=0\"]"
+    ]
+  },
+  {
+    "name": "--profiling=f is false and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--profiling=f\"]"
+    ]
+  },
+  {
+    "name": "--profiling=F is false and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--profiling=F\"]"
+    ]
+  },
+  {
+    "name": "--profiling=FALSE is false and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--profiling=FALSE\"]"
+    ]
+  },
+  {
+    "name": "--profiling=False is false and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--profiling=False\"]"
+    ]
+  },
+  {
+    "name": "--profiling=1 is true and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--profiling=1\"]"
+    ]
+  },
+  {
+    "name": "--profiling=t is true and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--profiling=t\"]"
+    ]
+  },
+  {
+    "name": "--profiling=TRUE is true and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--profiling=TRUE\"]"
+    ]
+  },
+  {
+    "name": "--profiling=True is true and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--profiling=True\"]"
+    ]
+  },
+  {
+    "name": "A value that is not a boolean is blocked, the API server would not start",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--profiling=no\"]"
+    ]
+  },
+  {
+    "name": "A mixed-case false that ParseBool does not know is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--profiling=fAlSe\"]"
+    ]
+  },
+  {
+    "name": "An empty value is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--profiling=\"]"
+    ]
+  },
+  {
+    "name": "A line feed after false is blocked, ParseBool does not accept it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--profiling=false\\n\"]"
+    ]
+  },
+  {
+    "name": "A value that is not a boolean before a false one is blocked, pflag parses every occurrence",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--profiling=no\", \"--profiling=false\"]"
+    ]
+  },
+  {
+    "name": "The last occurrence wins: false after true is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--profiling=true\", \"--profiling=false\"]"
+    ]
+  },
+  {
+    "name": "The last occurrence wins: true after false is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--profiling=false\", \"--profiling=true\"]"
+    ]
+  },
+  {
+    "name": "The last occurrence wins across command and args",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--profiling=false\"]",
+      "spec.containers.[0].args=[\"--profiling=true\"]"
+    ]
+  },
+  {
+    "name": "--contention-profiling=false is another flag and does not turn profiling off",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--contention-profiling=false\"]"
+    ]
+  },
+  {
+    "name": "A flag that only starts with the same name is another flag",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--profiling-extra=false\"]"
+    ]
+  },
+  {
+    "name": "A bare --profiling is read as true and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--profiling\"]"
+    ]
+  },
+  {
+    "name": "A separate value is not evaluated and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--profiling\", \"false\"]"
+    ]
+  },
+  {
+    "name": "A --profiling=false that another flag consumed as its value is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-path\", \"--profiling=false\"]"
+    ]
+  },
+  {
+    "name": "A $(VAR) reference in the value is blocked, the kubelet expands it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--profiling=$(PROFILING)\"]"
+    ]
+  },
+  {
+    "name": "The binary repeated as an argument is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"kube-apiserver\", \"--profiling=false\"]"
+    ]
+  },
+  {
+    "name": "A Pod outside kube-system is not the API server and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--profiling=true\"]",
+      "metadata.namespace=default"
+    ]
+  }
+]

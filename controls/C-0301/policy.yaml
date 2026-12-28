@@ -1,0 +1,45 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: kubescape-c-0301-agent-sandbox-egress-policy
+  labels:
+    controlId: C-0301
+  annotations:
+    controlUrl: https://kubescape.io/docs/controls/c-0301/
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+    - apiGroups: ["extensions.agents.x-k8s.io"]
+      apiVersions: ["v1beta1"]
+      operations: ["CREATE", "UPDATE"]
+      resources: ["sandboxtemplates"]
+  variables:
+  # An omitted or null networkPolicyManagement means Managed, as in the Rego rule.
+  - name: managed
+    expression: >-
+      !has(object.spec.networkPolicyManagement) || object.spec.networkPolicyManagement == null ||
+      object.spec.networkPolicyManagement == 'Managed'
+  - name: networkPolicy
+    expression: >-
+      has(object.spec.networkPolicy) ? object.spec.networkPolicy : null
+  - name: egress
+    expression: >-
+      variables.networkPolicy != null && type(variables.networkPolicy) == map && has(variables.networkPolicy.egress) ?
+        variables.networkPolicy.egress : null
+  validations:
+  - expression: variables.managed
+    message: SandboxTemplate networkPolicyManagement must be Managed or omitted, so that a network policy is enforced.
+  - expression: >-
+      !variables.managed || variables.networkPolicy != null
+    message: A SandboxTemplate must define spec.networkPolicy. The managed default allows egress to the public internet.
+  - expression: >-
+      !variables.managed || variables.networkPolicy == null || type(variables.networkPolicy) == map
+    message: SandboxTemplate spec.networkPolicy must be an object.
+  - expression: >-
+      !variables.managed || variables.egress == null || type(variables.egress) == list
+    message: SandboxTemplate spec.networkPolicy.egress must be a list.
+  - expression: >-
+      !variables.managed || variables.egress == null || type(variables.egress) != list ||
+      variables.egress.all(rule, (type(rule) == map && has(rule.to) && type(rule.to) == list && size(rule.to) > 0 && rule.to.all(peer, type(peer) == map && ((has(peer.ipBlock) && type(peer.ipBlock) == map && has(peer.ipBlock.cidr) && type(peer.ipBlock.cidr) == string && peer.ipBlock.cidr != '' && !peer.ipBlock.cidr.matches('/0+$')) || (has(peer.podSelector) && type(peer.podSelector) == map && ((has(peer.podSelector.matchLabels) && type(peer.podSelector.matchLabels) == map && size(peer.podSelector.matchLabels) > 0) || (has(peer.podSelector.matchExpressions) && type(peer.podSelector.matchExpressions) == list && size(peer.podSelector.matchExpressions) > 0))) || (has(peer.namespaceSelector) && type(peer.namespaceSelector) == map && ((has(peer.namespaceSelector.matchLabels) && type(peer.namespaceSelector.matchLabels) == map && size(peer.namespaceSelector.matchLabels) > 0) || (has(peer.namespaceSelector.matchExpressions) && type(peer.namespaceSelector.matchExpressions) == list && size(peer.namespaceSelector.matchExpressions) > 0)))))))
+    message: Every SandboxTemplate egress rule must name its destinations with a scoped to list, an ipBlock whose prefix length is above 0, or a non-empty podSelector or namespaceSelector.

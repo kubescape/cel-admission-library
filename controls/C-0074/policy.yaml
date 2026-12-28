@@ -28,8 +28,10 @@ spec:
         object.spec.volumes.all(vol, !(has(vol.hostPath)) ||
         !(has(vol.hostPath.path)) ||
         !(vol.hostPath.path in [
-          '/var/run/docker.sock', '/run/docker.sock', '/var/run/docker',
+          '/var/run/docker.sock', '/run/docker.sock', '/var/run/docker', '/run/docker',
           '/run/containerd/containerd.sock', '/var/run/containerd/containerd.sock',
+          '/run/k3s/containerd/containerd.sock', '/var/run/k3s/containerd/containerd.sock',
+          '/run/cri-dockerd.sock', '/var/run/cri-dockerd.sock',
           '/var/run/crio/crio.sock', '/run/crio/crio.sock'
         ]))
       message: "Pod has one or more containers mounting Docker socket! (see more at https://kubescape.io/docs/controls/c-0074/)"
@@ -38,8 +40,10 @@ spec:
         object.spec.template.spec.volumes.all(vol, !(has(vol.hostPath)) ||
         !(has(vol.hostPath.path)) ||
         !(vol.hostPath.path in [
-          '/var/run/docker.sock', '/run/docker.sock', '/var/run/docker',
+          '/var/run/docker.sock', '/run/docker.sock', '/var/run/docker', '/run/docker',
           '/run/containerd/containerd.sock', '/var/run/containerd/containerd.sock',
+          '/run/k3s/containerd/containerd.sock', '/var/run/k3s/containerd/containerd.sock',
+          '/run/cri-dockerd.sock', '/var/run/cri-dockerd.sock',
           '/var/run/crio/crio.sock', '/run/crio/crio.sock'
         ]))
       message: "Workload has one or more containers mounting Docker socket! (see more at https://kubescape.io/docs/controls/c-0074/)"
@@ -48,8 +52,10 @@ spec:
         object.spec.jobTemplate.spec.template.spec.volumes.all(vol, !(has(vol.hostPath)) ||
         !(has(vol.hostPath.path)) ||
         !(vol.hostPath.path in [
-          '/var/run/docker.sock', '/run/docker.sock', '/var/run/docker',
+          '/var/run/docker.sock', '/run/docker.sock', '/var/run/docker', '/run/docker',
           '/run/containerd/containerd.sock', '/var/run/containerd/containerd.sock',
+          '/run/k3s/containerd/containerd.sock', '/var/run/k3s/containerd/containerd.sock',
+          '/run/cri-dockerd.sock', '/var/run/cri-dockerd.sock',
           '/var/run/crio/crio.sock', '/run/crio/crio.sock'
         ]))
       message: "CronJob has one or more containers mounting Docker socket! (see more at https://kubescape.io/docs/controls/c-0074/)"

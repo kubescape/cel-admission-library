@@ -11,6 +11,16 @@ on:
       - '.github/workflow/release.yaml'
 
 jobs:
+  verify-release-bundles:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v3
+    - uses: azure/setup-kubectl@v3
+      with:
+        version: v1.31.1
+    - name: Verify rendered API versions
+      run: ./scripts/verify-release-bundles.sh
+
   test-policy-expressions:
     runs-on: ubuntu-latest
     steps:

@@ -4,7 +4,7 @@ bases:
 patches:
   - target:
       group: admissionregistration.k8s.io
-      version: v1beta1
+      version: v1
       kind: ValidatingAdmissionPolicy
       name: ""
     path: patch.json

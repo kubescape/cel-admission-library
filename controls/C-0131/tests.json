@@ -1,0 +1,277 @@
+[
+  {
+    "name": "API server without --audit-log-maxage is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=false\"]"
+    ]
+  },
+  {
+    "name": "--audit-log-maxage=30 is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxage=30\"]"
+    ]
+  },
+  {
+    "name": "--audit-log-maxage=30 in args is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\"]",
+      "spec.containers.[0].args=[\"--audit-log-maxage=30\"]"
+    ]
+  },
+  {
+    "name": "--audit-log-maxage=31 is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxage=31\"]"
+    ]
+  },
+  {
+    "name": "--audit-log-maxage=+30 is 30 and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxage=+30\"]"
+    ]
+  },
+  {
+    "name": "--audit-log-maxage=29 is below the minimum and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxage=29\"]"
+    ]
+  },
+  {
+    "name": "--audit-log-maxage=0 is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxage=0\"]"
+    ]
+  },
+  {
+    "name": "--audit-log-maxage=+0 is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxage=+0\"]"
+    ]
+  },
+  {
+    "name": "--audit-log-maxage=-1 is negative and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxage=-1\"]"
+    ]
+  },
+  {
+    "name": "--audit-log-maxage=106751 is the highest value and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxage=106751\"]"
+    ]
+  },
+  {
+    "name": "--audit-log-maxage=106752 is above the highest value and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxage=106752\"]"
+    ]
+  },
+  {
+    "name": "A value with twenty digits is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxage=10000000000000000000\"]"
+    ]
+  },
+  {
+    "name": "A value that is not a number before a valid one is blocked, pflag parses every occurrence",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxage=abc\", \"--audit-log-maxage=30\"]"
+    ]
+  },
+  {
+    "name": "--audit-log-maxage=030 is read as octal by kube-apiserver and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxage=030\"]"
+    ]
+  },
+  {
+    "name": "--audit-log-maxage=0x1e is hexadecimal and is blocked, write it in decimal",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxage=0x1e\"]"
+    ]
+  },
+  {
+    "name": "--audit-log-maxage=0b11110 is binary and is blocked, write it in decimal",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxage=0b11110\"]"
+    ]
+  },
+  {
+    "name": "--audit-log-maxage=0o36 is octal and is blocked, write it in decimal",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxage=0o36\"]"
+    ]
+  },
+  {
+    "name": "--audit-log-maxage=1_30 has an underscore and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxage=1_30\"]"
+    ]
+  },
+  {
+    "name": "--audit-log-maxage=1e3 is not an integer and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxage=1e3\"]"
+    ]
+  },
+  {
+    "name": "--audit-log-maxage=30.0 is not an integer and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxage=30.0\"]"
+    ]
+  },
+  {
+    "name": "--audit-log-maxage= with no value is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxage=\"]"
+    ]
+  },
+  {
+    "name": "A value with a space is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxage=30 \"]"
+    ]
+  },
+  {
+    "name": "A line feed after the value is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxage=30\\n\"]"
+    ]
+  },
+  {
+    "name": "The last occurrence wins: a high value after a low one is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxage=1\", \"--audit-log-maxage=30\"]"
+    ]
+  },
+  {
+    "name": "The last occurrence wins: a low value after a high one is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxage=30\", \"--audit-log-maxage=1\"]"
+    ]
+  },
+  {
+    "name": "The last occurrence wins across command and args",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxage=30\"]",
+      "spec.containers.[0].args=[\"--audit-log-maxage=1\"]"
+    ]
+  },
+  {
+    "name": "The flag name with underscores is the same flag",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit_log_maxage=30\"]"
+    ]
+  },
+  {
+    "name": "A flag that only starts with the same name is another flag",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxage-extra=30\"]"
+    ]
+  },
+  {
+    "name": "A bare --audit-log-maxage is blocked, an int flag needs a value",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxage\"]"
+    ]
+  },
+  {
+    "name": "A separate value is not evaluated and is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxage\", \"30\"]"
+    ]
+  },
+  {
+    "name": "A --audit-log-maxage=30 that another flag consumed as its value is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-path\", \"--audit-log-maxage=30\"]"
+    ]
+  },
+  {
+    "name": "A $(VAR) reference in the value is blocked, the kubelet expands it",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--audit-log-maxage=$(VALUE)\"]"
+    ]
+  },
+  {
+    "name": "The binary repeated as an argument is blocked",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"kube-apiserver\", \"--audit-log-maxage=30\"]"
+    ]
+  },
+  {
+    "name": "A Pod outside kube-system is not the API server and is allowed",
+    "template": "pod-kube-apiserver.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec.containers.[0].command=[\"kube-apiserver\", \"--anonymous-auth=false\"]",
+      "metadata.namespace=default"
+    ]
+  }
+]

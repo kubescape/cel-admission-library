@@ -27,6 +27,14 @@ spec:
                   type: number
                 cpuRequestMin:
                   type: number
+                floatingImageTags:
+                  items:
+                    type: string
+                  type: array
+                imageDigestExemptRepositories:
+                  items:
+                    type: string
+                  type: array
                 imageRepositoryAllowList:
                   items:
                     type: string

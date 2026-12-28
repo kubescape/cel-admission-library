@@ -131,9 +131,10 @@ elif cmd == 'apply':
             kind = obj.get('kind', '')
             if kind not in ('ValidatingAdmissionPolicy', 'ValidatingAdmissionPolicyBinding', 'ControlConfiguration'):
                 name = obj.get('metadata', {}).get('name', 'obj')
+                deny_msg = os.environ.get('DENY_MESSAGE') or 'test denial'
                 sys.stderr.write(
                     f'The {kind.lower()}s "{name}" is invalid: : ValidatingAdmissionPolicy '
-                    f"'{deny_policy}' with binding '{deny_policy}-binding' denied request: test denial\n"
+                    f"'{deny_policy}' with binding '{deny_policy}-binding' denied request: {deny_msg}\n"
                 )
                 rc = 1
         if warn_policy and target and rc == 0 and not target.endswith('policy-configuration-definition.yaml'):
@@ -141,9 +142,10 @@ elif cmd == 'apply':
             kind = obj.get('kind', '')
             if kind not in ('ValidatingAdmissionPolicy', 'ValidatingAdmissionPolicyBinding', 'ControlConfiguration'):
                 name = obj.get('metadata', {}).get('name', 'obj')
+                warn_msg = os.environ.get('WARN_MESSAGE') or 'test warning'
                 sys.stderr.write(
                     f'Warning: Validation failed for ValidatingAdmissionPolicy '
-                    f"'{warn_policy}' with binding '{warn_policy}-binding': test warning\n"
+                    f"'{warn_policy}' with binding '{warn_policy}-binding': {warn_msg}\n"
                 )
     elif not dry_run:
         obj = yaml.safe_load(Path(target).read_text())
@@ -167,6 +169,18 @@ elif cmd == 'apply':
                     state['resources'][key] = obj
             else:
                 state['resources'][key] = obj
+elif cmd == '--dry-run=server':
+    if os.environ.get('WARN_MESSAGE'):
+        sys.stderr.write(
+            "Warning: Validation failed for ValidatingAdmissionPolicy 'kubescape-c-test-policy' "
+            "with binding 'kubescape-c-test-policy-binding': " + os.environ['WARN_MESSAGE'] + '\n'
+        )
+    elif os.environ.get('DENY_MESSAGE'):
+        sys.stderr.write(
+            "The pods \"test-pod\" is invalid: : ValidatingAdmissionPolicy 'kubescape-c-test-policy' "
+            "with binding 'kubescape-c-test-policy-binding' denied request: " + os.environ['DENY_MESSAGE'] + '\n'
+        )
+        rc = 1
 elif cmd == 'get':
     target = flag_value('-f')
     obj = yaml.safe_load(Path(target).read_text())
@@ -731,6 +745,53 @@ class RunControlTestsCleanupTests(unittest.TestCase):
         self.assertEqual(state['resources'], {})
         self.assertEqual(state['namespaces'], [])
 
+    def run_expected_message(self, expected, expected_message, **extra_env):
+        result, _ = self.run_runner([{
+            'name': 'Message test',
+            'template': 'pod.yaml',
+            'expected': expected,
+            'expected_message': expected_message,
+        }], **extra_env)
+        return result
+
+    def test_expected_message_matches_warning_or_denial(self):
+        for expected, variable, policy_env in (
+            ('warn', 'WARN_MESSAGE', 'WARN_APPLY_POLICY'),
+            ('fail', 'DENY_MESSAGE', 'DENY_APPLY_POLICY'),
+        ):
+            with self.subTest(expected=expected):
+                result = self.run_expected_message(
+                    expected,
+                    'the flag is not set',
+                    **{
+                        variable: 'the flag is not set; set it',
+                        policy_env: 'kubescape-c-test-policy-control-test',
+                    },
+                )
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_expected_message_rejects_another_message_of_the_policy(self):
+        for expected, variable, policy_env in (
+            ('warn', 'WARN_MESSAGE', 'WARN_APPLY_POLICY'),
+            ('fail', 'DENY_MESSAGE', 'DENY_APPLY_POLICY'),
+        ):
+            with self.subTest(expected=expected):
+                result = self.run_expected_message(
+                    expected,
+                    'the flag is not set',
+                    **{
+                        variable: 'the flag is set; check it',
+                        policy_env: 'kubescape-c-test-policy-control-test',
+                    },
+                )
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('expected the message "the flag is not set" but got a different one', result.stdout)
+
+    def test_expected_message_cannot_be_used_with_pass(self):
+        result = self.run_expected_message('pass', 'the flag is not set')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('expected_message needs "expected" to be "fail" or "warn"', result.stdout)
+
     def test_installed_release_policy_is_preserved(self):
         preexisting = {
             'ValidatingAdmissionPolicy::kubescape-c-test-policy': {
@@ -895,6 +956,58 @@ class RunControlTestsCleanupTests(unittest.TestCase):
             'someone-else',
         )
         self.assertEqual(state['namespaces'], [])
+
+    def _load_classifier_helpers(self):
+        import ast, re
+        src_path = Path(__file__).with_name('run-control-tests.py')
+        tree = ast.parse(src_path.read_text(encoding='utf-8'), filename=str(src_path))
+        wanted = {'is_vap_denial', 'vap_denial_name', 'vap_denied_by', 'vap_warning_names', 'vap_warning_name'}
+        nodes = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in wanted]
+        ns = {'re': re}
+        exec(compile(ast.Module(body=nodes, type_ignores=[]), str(src_path), 'exec'), ns)
+        return ns
+
+    def test_warning_from_release_then_denial_from_candidate(self):
+        # A warning line from the installed release policy followed by a denial
+        # line from the candidate must attribute the denial to the candidate.
+        helpers = self._load_classifier_helpers()
+
+        stderr = (
+            "Warning: Validation failed for ValidatingAdmissionPolicy 'kubescape-c-test-policy' "
+            "with binding 'kubescape-c-test-policy-binding': warning\n"
+            "The pods \"test\" is invalid: : ValidatingAdmissionPolicy 'kubescape-c-test-policy-control-test' "
+            "with binding 'kubescape-c-test-policy-control-test-binding' denied request: denied\n"
+        )
+        self.assertEqual(helpers['vap_denial_name'](stderr), 'kubescape-c-test-policy-control-test')
+
+        # Fallback path when stderr lacks the exact quoted denial template:
+        # ignore warning lines when extracting the denying policy name.
+        fallback_stderr = (
+            "Warning: kubescape-c-test-policy emitted warning\n"
+            "Error from server (Forbidden): pods \"test\" is forbidden: "
+            "validatingadmissionpolicy kubescape-c-test-policy-control-test\n"
+        )
+        self.assertEqual(helpers['vap_denial_name'](fallback_stderr), 'kubescape-c-test-policy-control-test')
+
+    def test_warning_names_in_both_orders(self):
+        helpers = self._load_classifier_helpers()
+
+        release_warn = (
+            "Warning: Validation failed for ValidatingAdmissionPolicy 'kubescape-c-test-policy' "
+            "with binding 'kubescape-c-test-policy-binding': warning"
+        )
+        candidate_warn = (
+            "Warning: Validation failed for ValidatingAdmissionPolicy 'kubescape-c-test-policy-control-test' "
+            "with binding 'kubescape-c-test-policy-control-test-binding': warning"
+        )
+        both_release_first = release_warn + "\n" + candidate_warn + "\n"
+        both_candidate_first = candidate_warn + "\n" + release_warn + "\n"
+
+        self.assertIn('kubescape-c-test-policy-control-test', helpers['vap_warning_names'](both_release_first))
+        self.assertIn('kubescape-c-test-policy', helpers['vap_warning_names'](both_release_first))
+        self.assertIn('kubescape-c-test-policy-control-test', helpers['vap_warning_names'](both_candidate_first))
+        self.assertIn('kubescape-c-test-policy', helpers['vap_warning_names'](both_candidate_first))
+
 
 if __name__ == '__main__':
     unittest.main()
