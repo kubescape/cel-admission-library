@@ -168,6 +168,7 @@ The `tests.json` contains test cases where each case has a
 * template object: a YAML in the [test-resources](/test-resources/) directory
 * field changes: what changes to be done to the template object before applying it
 * expected field: what should happen when applying the object after the field changes
+* optional expected_message field: text that the denial (`fail`) or the warning (`warn`) has to contain, to tell apart the validations of one policy
 
 ### Learning about Validating Admission Policies
 
