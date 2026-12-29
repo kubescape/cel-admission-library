@@ -254,7 +254,7 @@ def cleanup_owned_resource(label, manifest, run_id, uid):
             if not obj:
                 return True
             metadata = obj.get('metadata', {})
-            ours, reason = _is_ours(metadata, run_id, uid)
+            ours, reason = _is_ours(metadata, run_id, verified_uid)
             if not ours:
                 print(colored('Cleanup skipped for ' + label + ': object changed before delete (' + reason + ')', 'yellow'))
                 return True
@@ -275,18 +275,20 @@ def is_vap_denial(stderr):
 
 
 def vap_denial_name(stderr):
-    # Match strictly within a single line so a warning line from an installed
-    # policy cannot capture a subsequent denial line from the candidate policy.
-    m = re.search(r"ValidatingAdmissionPolicy '([^']+)'[^\r\n]*denied request", stderr)
+    # Match strictly within a single non-warning line so a warning line (even
+    # one whose message mentions "denied request") cannot be misread as a denial.
+    non_warning = '\n'.join(
+        line for line in (stderr or '').splitlines()
+        if not line.lstrip().lower().startswith('warning:')
+    )
+    m = re.search(r"ValidatingAdmissionPolicy '([^']+)'[^\r\n]*denied request", non_warning)
     if m:
         return m.group(1)
-    if not is_vap_denial(stderr):
+    if not is_vap_denial(non_warning):
         return None
     # Fallback to an explicit policy-name token only on non-warning denial lines.
-    for line in stderr.splitlines():
+    for line in non_warning.splitlines():
         low = line.lower()
-        if line.lstrip().lower().startswith('warning:'):
-            continue
         if 'denied request' in low or ('is forbidden' in low and 'validatingadmissionpolicy' in low):
             m = re.search(r"\b(kubescape-c-[0-9a-z-]+)\b", line)
             if m:
@@ -315,18 +317,20 @@ def vap_warning_name(stderr):
 
 def vap_denial_diagnostic(stderr, policy_name):
     """Return the denial line(s) emitted specifically by policy_name."""
+    non_warning = '\n'.join(
+        line for line in (stderr or '').splitlines()
+        if not line.lstrip().lower().startswith('warning:')
+    )
     exact_re = re.compile(
         r"ValidatingAdmissionPolicy '" + re.escape(policy_name) + r"'[^\r\n]*denied request[^\r\n]*"
     )
-    matches = exact_re.findall(stderr or '')
+    matches = exact_re.findall(non_warning)
     if matches:
         return '\n'.join(matches)
     token_re = re.compile(r'\b' + re.escape(policy_name) + r'\b')
     lines = []
-    for line in (stderr or '').splitlines():
+    for line in non_warning.splitlines():
         low = line.lower()
-        if line.lstrip().lower().startswith('warning:'):
-            continue
         if ('denied request' in low or ('is forbidden' in low and 'validatingadmissionpolicy' in low)) and token_re.search(line):
             lines.append(line)
     return '\n'.join(lines)
@@ -495,6 +499,9 @@ try:
             # raising so even a lost response remains cleanup-eligible.
             for label in ('parameters', 'binding', 'policy'):
                 manifest = manifests[label]
+                # Register before create so an interrupt/exception during create
+                # or read-back still triggers ownership-checked cleanup.
+                owned[label] = (manifest, None)
                 uid, error = create_test_object(label, manifest, run_id)
                 owned[label] = (manifest, uid)
                 if error:

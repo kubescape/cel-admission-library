@@ -1022,6 +1022,15 @@ class RunControlTestsCleanupTests(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn('still exists after delete', buf.getvalue())
 
+    def test_warning_containing_denied_request_is_not_treated_as_denial(self):
+        helpers = self._load_classifier_helpers()
+        stderr = (
+            "Warning: Validation failed for ValidatingAdmissionPolicy 'kubescape-c-test-policy-control-test' "
+            "with binding 'kubescape-c-test-policy-control-test-binding': denied request in message text\n"
+        )
+        self.assertIsNone(helpers['vap_denial_name'](stderr))
+        self.assertEqual(helpers['vap_denial_diagnostic'](stderr, 'kubescape-c-test-policy-control-test'), '')
+
     def test_cleanup_wait_succeeds_when_successor_replaces_owned_uid(self):
         helpers = self._load_classifier_helpers()
         calls = {'n': 0}
