@@ -958,14 +958,92 @@ class RunControlTestsCleanupTests(unittest.TestCase):
         self.assertEqual(state['namespaces'], [])
 
     def _load_classifier_helpers(self):
-        import ast, re
+        import ast, re, time as time_mod
         src_path = Path(__file__).with_name('run-control-tests.py')
         tree = ast.parse(src_path.read_text(encoding='utf-8'), filename=str(src_path))
-        wanted = {'is_vap_denial', 'vap_denial_name', 'vap_denied_by', 'vap_warning_names', 'vap_warning_name'}
+        wanted = {
+            'is_vap_denial',
+            'vap_denial_name',
+            'vap_denied_by',
+            'vap_warning_names',
+            'vap_warning_name',
+            'vap_denial_diagnostic',
+            'vap_warning_diagnostic',
+            '_is_ours',
+            'wait_for_owned_uid_gone',
+        }
         nodes = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in wanted]
-        ns = {'re': re}
+        ns = {
+            're': re,
+            'os': os,
+            'time': time_mod,
+            'OWNER_LABEL': 'cel-admission-library.kubescape.io/test-run',
+            'colored': lambda s, *_: s,
+        }
         exec(compile(ast.Module(body=nodes, type_ignores=[]), str(src_path), 'exec'), ns)
         return ns
+
+    def test_expected_message_ignores_installed_policy_warning_for_candidate_warn(self):
+        helpers = self._load_classifier_helpers()
+        stderr = (
+            "Warning: Validation failed for ValidatingAdmissionPolicy 'kubescape-c-test-policy' "
+            "with binding 'kubescape-c-test-policy-binding': expected text\n"
+            "Warning: Validation failed for ValidatingAdmissionPolicy 'kubescape-c-test-policy-control-test' "
+            "with binding 'kubescape-c-test-policy-control-test-binding': wrong message\n"
+        )
+        candidate_diag = helpers['vap_warning_diagnostic'](stderr, 'kubescape-c-test-policy-control-test')
+        self.assertIn('wrong message', candidate_diag)
+        self.assertNotIn('expected text', candidate_diag)
+
+    def test_expected_message_ignores_installed_policy_warning_for_candidate_denial(self):
+        helpers = self._load_classifier_helpers()
+        stderr = (
+            "Warning: Validation failed for ValidatingAdmissionPolicy 'kubescape-c-test-policy' "
+            "with binding 'kubescape-c-test-policy-binding': expected text\n"
+            "The pods \"test\" is invalid: : ValidatingAdmissionPolicy 'kubescape-c-test-policy-control-test' "
+            "with binding 'kubescape-c-test-policy-control-test-binding' denied request: wrong message\n"
+        )
+        candidate_diag = helpers['vap_denial_diagnostic'](stderr, 'kubescape-c-test-policy-control-test')
+        self.assertIn('wrong message', candidate_diag)
+        self.assertNotIn('expected text', candidate_diag)
+
+    def test_cleanup_wait_fails_when_owned_uid_remains(self):
+        helpers = self._load_classifier_helpers()
+        helpers['read_test_object'] = lambda _m: {
+            'metadata': {
+                'uid': 'owned-uid',
+                'labels': {'cel-admission-library.kubescape.io/test-run': 'run-1'},
+            }
+        }
+        import io, contextlib
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            ok = helpers['wait_for_owned_uid_gone']('policy', 'policy.yaml', 'run-1', 'owned-uid', timeout=0.05, interval=0.01)
+        self.assertFalse(ok)
+        self.assertIn('still exists after delete', buf.getvalue())
+
+    def test_cleanup_wait_succeeds_when_successor_replaces_owned_uid(self):
+        helpers = self._load_classifier_helpers()
+        calls = {'n': 0}
+        def fake_read(_m):
+            calls['n'] += 1
+            if calls['n'] == 1:
+                return {
+                    'metadata': {
+                        'uid': 'owned-uid',
+                        'labels': {'cel-admission-library.kubescape.io/test-run': 'run-1'},
+                    }
+                }
+            return {
+                'metadata': {
+                    'uid': 'successor-uid',
+                    'labels': {'cel-admission-library.kubescape.io/test-run': 'run-2'},
+                }
+            }
+        helpers['read_test_object'] = fake_read
+        ok = helpers['wait_for_owned_uid_gone']('policy', 'policy.yaml', 'run-1', 'owned-uid', timeout=0.5, interval=0.01)
+        self.assertTrue(ok)
+        self.assertGreaterEqual(calls['n'], 2)
 
     def test_warning_from_release_then_denial_from_candidate(self):
         # A warning line from the installed release policy followed by a denial

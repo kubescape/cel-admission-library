@@ -185,6 +185,33 @@ def _is_ours(metadata, run_id, uid):
     return True, ''
 
 
+def wait_for_owned_uid_gone(label, manifest, run_id, uid, timeout=None, interval=0.1):
+    """Poll until the deleted owned UID is gone or replaced by a successor."""
+    if timeout is None:
+        try:
+            timeout = float(os.environ.get('DELETE_WAIT_TIMEOUT', '10'))
+        except ValueError:
+            timeout = 10.0
+    deadline = time.monotonic() + max(timeout, 0.0)
+    target_uid = uid
+    while True:
+        obj = read_test_object(manifest)
+        if obj is not None:
+            if not obj:
+                return True
+            metadata = obj.get('metadata', {})
+            ours, _ = _is_ours(metadata, run_id, target_uid)
+            if not ours:
+                return True  # successor replaced our UID; leave it untouched
+        if time.monotonic() >= deadline:
+            if obj is None:
+                print(colored('Cleanup failed for ' + label + ': could not confirm owned UID disappeared after delete', 'red'))
+            else:
+                print(colored('Cleanup failed for ' + label + ': owned object with UID ' + str(target_uid) + ' still exists after delete', 'red'))
+            return False
+        time.sleep(min(interval, max(deadline - time.monotonic(), 0.0)))
+
+
 def cleanup_owned_resource(label, manifest, run_id, uid):
     """Delete only this run's instance. Returns False when cleanup could not be verified."""
     obj = read_test_object(manifest)
@@ -197,6 +224,7 @@ def cleanup_owned_resource(label, manifest, run_id, uid):
     ours, reason = _is_ours(metadata, run_id, uid)
     if not ours:
         return True  # foreign object or successor; leave it untouched
+    verified_uid = uid or metadata.get('uid')
 
     for attempt in range(3):
         body = {'preconditions': {'uid': metadata.get('uid')}}
@@ -210,7 +238,7 @@ def cleanup_owned_resource(label, manifest, run_id, uid):
             return False
         rc, stdout, stderr = kubectl_raw_delete(path, body)
         if rc == 0:
-            return True
+            return wait_for_owned_uid_gone(label, manifest, run_id, verified_uid)
         msg = (stderr or stdout).strip()
         low = msg.lower()
         # Object already gone.
@@ -283,6 +311,41 @@ def vap_warning_names(stderr):
 def vap_warning_name(stderr):
     names = vap_warning_names(stderr)
     return names[0] if names else None
+
+
+def vap_denial_diagnostic(stderr, policy_name):
+    """Return the denial line(s) emitted specifically by policy_name."""
+    exact_re = re.compile(
+        r"ValidatingAdmissionPolicy '" + re.escape(policy_name) + r"'[^\r\n]*denied request[^\r\n]*"
+    )
+    matches = exact_re.findall(stderr or '')
+    if matches:
+        return '\n'.join(matches)
+    token_re = re.compile(r'\b' + re.escape(policy_name) + r'\b')
+    lines = []
+    for line in (stderr or '').splitlines():
+        low = line.lower()
+        if line.lstrip().lower().startswith('warning:'):
+            continue
+        if ('denied request' in low or ('is forbidden' in low and 'validatingadmissionpolicy' in low)) and token_re.search(line):
+            lines.append(line)
+    return '\n'.join(lines)
+
+
+def vap_warning_diagnostic(stderr, policy_name):
+    """Return the warning line(s) emitted specifically by policy_name."""
+    exact_re = re.compile(
+        r"Validation failed for ValidatingAdmissionPolicy '" + re.escape(policy_name) + r"'[^\r\n]*"
+    )
+    matches = exact_re.findall(stderr or '')
+    if matches:
+        return '\n'.join(matches)
+    token_re = re.compile(r'\b' + re.escape(policy_name) + r'\b')
+    lines = [
+        line for line in (stderr or '').splitlines()
+        if 'warning' in line.lower() and token_re.search(line)
+    ]
+    return '\n'.join(lines)
 
 
 def classify_result(proc, policy_name, release_policy_name):
@@ -574,7 +637,7 @@ try:
                 if result == 0:
                     print(colored('Test failed: expected to fail but passed','red'))
                 elif result == 'denied_candidate':
-                    if expected_message is not None and expected_message not in proc.stderr:
+                    if expected_message is not None and expected_message not in vap_denial_diagnostic(proc.stderr, policy_name):
                         print(colored('Test failed: expected the message "' + expected_message + '" but got a different one','red'))
                         print(proc.stderr)
                     else:
@@ -589,7 +652,7 @@ try:
                 else:
                     denied_by = vap_denial_name(proc.stderr)
                     if denied_by == policy_name:
-                        if expected_message is not None and expected_message not in proc.stderr:
+                        if expected_message is not None and expected_message not in vap_denial_diagnostic(proc.stderr, policy_name):
                             print(colored('Test failed: expected the message "' + expected_message + '" but got a different one','red'))
                             print(proc.stderr)
                         else:
@@ -611,7 +674,7 @@ try:
                 else:
                     warned_by = vap_warning_names(proc.stderr)
                     if policy_name in warned_by:
-                        if expected_message is not None and expected_message not in proc.stderr:
+                        if expected_message is not None and expected_message not in vap_warning_diagnostic(proc.stderr, policy_name):
                             print(colored('Test failed: expected the message "' + expected_message + '" but got a different one','red'))
                             print(proc.stderr)
                         else:
