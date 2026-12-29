@@ -33,13 +33,24 @@ kubectl get remotemcpservers.api.kagent.dev -A -o json | jq -r '.items[]
   | "\(.metadata.namespace)/\(.metadata.name)"'
 ```
 
+The list is a snapshot. Pause other changes to RemoteMCPServers until you finish, and run the command again right before you roll back.
+
 Then do one of the following:
 * Keep, or restore, the version of this policy that supports `tokenExchange`. The servers need no changes.
-* Move each server to a method the earlier version accepts, if the MCP server supports it. This works before or after the rollback. Kagent allows only one of `actorJwt`, `tokenExchange` and `tokenPassthrough`, so remove `tokenExchange` in the same update. For example, to switch to `actorJwt`:
+* Move each server to a method the earlier version accepts, if the MCP server supports it. This works before or after the rollback. If the servers are managed from Git, make the change there instead.
+
+To move a server, first check its current authentication and note its `resourceVersion`:
+```bash
+kubectl -n <namespace> get remotemcpservers.api.kagent.dev <name> -o yaml
+```
+
+Kagent allows only one of `actorJwt`, `tokenExchange` and `tokenPassthrough`, so remove `tokenExchange` in the same update. For example, to switch to `actorJwt`:
 ```bash
 kubectl -n <namespace> patch remotemcpservers.api.kagent.dev <name> --type=merge \
-  -p '{"spec":{"tokenExchange":null,"actorJwt":{"audiences":["<audience>"]}}}'
+  -p '{"metadata":{"resourceVersion":"<resourceVersion>"},"spec":{"tokenExchange":null,"actorJwt":{"audiences":["<audience>"]}}}'
 ```
+
+With `resourceVersion` set, the patch fails with a conflict if the server was changed or recreated after you checked it. In that case, check it again before you retry.
 
 ## Implementing this policy in the Cluster:
 [Refer here for using the policy in the cluster](https://github.com/kubescape/cel-admission-library#using-the-library)
