@@ -14,8 +14,56 @@ spec:
       apiVersions: ["v1"]
       operations:  ["CREATE", "UPDATE"]
       resources:   ["ingresses"]
+  variables:
+    - name: annotations
+      expression: "has(object.metadata.annotations) ? object.metadata.annotations : {}"
+    # An IngressClass can have any name, only its spec.controller tells which controller it belongs to, and the policy
+    # can't read it. So only the values of the class annotation that belong to one controller are known here. The
+    # annotation doesn't count when spec.ingressClassName is set, because a controller may go by the field instead.
+    - name: ingressClass
+      expression: >
+        !has(object.spec.ingressClassName) && 'kubernetes.io/ingress.class' in variables.annotations
+          ? variables.annotations['kubernetes.io/ingress.class'] : ''
+    # The annotations that name a certificate. Some take a comma separated list, so at least one entry must not be empty.
+    - name: certificates
+      expression: >
+        [
+          'ingress.gcp.kubernetes.io/pre-shared-cert',
+          'networking.gke.io/managed-certificates',
+          'appgw.ingress.kubernetes.io/appgw-ssl-certificate',
+          'alb.ingress.kubernetes.io/certificate-arn'
+        ].filter(name, name in variables.annotations &&
+          variables.annotations[name].findAll('[^,]+').exists(cert, cert.trim() != ''))
+    - name: listenPorts
+      expression: "'alb.ingress.kubernetes.io/listen-ports' in variables.annotations ? variables.annotations['alb.ingress.kubernetes.io/listen-ports'] : ''"
+    # Whether the AWS Load Balancer Controller opens an HTTPS listener. Without listen-ports it does if there is a
+    # certificate-arn. listen-ports is a JSON list such as [{"HTTP": 80}, {"HTTPS": 443}]. For an HTTPS port, the
+    # controller uses the certificate-arn or finds a certificate by the host name. It keeps one protocol per port, so
+    # a port only counts as HTTPS if no entry gives it as HTTP.
+    - name: albHttps
+      expression: >
+        !('alb.ingress.kubernetes.io/listen-ports' in variables.annotations)
+          ? 'alb.ingress.kubernetes.io/certificate-arn' in variables.certificates
+          : variables.listenPorts.matches('^\\s*\\[\\s*\\{\\s*"HTTPS?"\\s*:\\s*[1-9][0-9]*(\\s*(,|\\}\\s*,\\s*\\{)\\s*"HTTPS?"\\s*:\\s*[1-9][0-9]*)*\\s*\\}\\s*\\]\\s*$') &&
+            variables.listenPorts.findAll('[0-9]+').exists(port,
+              variables.listenPorts.matches('"HTTPS"\\s*:\\s*' + port + '\\b') &&
+              !variables.listenPorts.matches('"HTTP"\\s*:\\s*' + port + '\\b'))
   validations:
-    # An empty tls list is treated the same as no tls block: it configures no TLS.
-    - expression: "has(object.spec.tls) && object.spec.tls.size() > 0"
+    # An empty tls list is treated the same as no tls block: it configures no TLS. The controllers of the cloud
+    # providers can take the certificate from an annotation instead. Other controllers ignore these annotations, so they
+    # only count for the class of their own controller. The controller of the GKE managed certificates skips all GKE
+    # classes but gce.
+    - expression: >
+        (has(object.spec.tls) && object.spec.tls.size() > 0) ||
+        (
+          variables.ingressClass in ['gce', 'gce-internal', 'gce-regional-external', 'gce-multi-cluster'] &&
+          'ingress.gcp.kubernetes.io/pre-shared-cert' in variables.certificates
+        ) ||
+        (variables.ingressClass == 'gce' && 'networking.gke.io/managed-certificates' in variables.certificates) ||
+        (
+          variables.ingressClass == 'azure/application-gateway' &&
+          'appgw.ingress.kubernetes.io/appgw-ssl-certificate' in variables.certificates
+        ) ||
+        (variables.ingressClass == 'alb' && variables.albHttps)
       messageExpression: >
         object.kind + '/' + object.metadata.name + ' has no TLS configuration, so it serves traffic over plaintext HTTP. (see more at https://kubescape.io/docs/controls/c-0263/)'
