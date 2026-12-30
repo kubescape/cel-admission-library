@@ -1,0 +1,46 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: "kubescape-c-0090-deny-vulnerable-grafana-versions"
+  labels:
+    controlId: "C-0090"
+  annotations:
+    controlUrl: "https://kubescape.io/docs/controls/c-0090/"
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+    - apiGroups:   ["apps"]
+      apiVersions: ["v1"]
+      operations:  ["CREATE", "UPDATE"]
+      resources:   ["deployments"]
+  variables:
+    - expression: |
+        object.kind == 'Deployment'
+          ? object.spec.template.spec.containers + (has(object.spec.template.spec.initContainers) ? object.spec.template.spec.initContainers : [])
+          : []
+      name: containers
+  validations:
+    # Grafana fixed CVE-2022-39328 in 9.2.4. Vulnerable: 9.2.0 through 9.2.3
+    # (including -ubuntu variants).
+    # Match grafana as the full last repository segment so unrelated images such as
+    # mygrafana:9.2.3 or a registry host grafana:5000/app:1.0 are not denied.
+    # size() and matches() must both be checked before int(), because int() raises on
+    # non-numeric tags like 9.2.3-rc1 and a raise is an eval error, not a pass.
+    - expression: >
+        variables.containers.all(container,
+          [container.image.split('/')].all(segs,
+            [segs[segs.size() - 1]].all(last,
+              !last.startsWith('grafana:') ||
+              [last.split('grafana:')[1].split('@')[0]].all(rawTag,
+                [(rawTag.endsWith('-ubuntu') ? rawTag.substring(0, rawTag.size() - 7) : rawTag).split('.')].all(parts,
+                  parts.size() != 3 ||
+                  !parts.all(part, part.matches('^[0-9]{1,9}$')) ||
+                  !(int(parts[0]) == 9 && int(parts[1]) == 2 && int(parts[2]) < 4)
+                )
+              )
+            )
+          )
+        )
+      messageExpression: >
+        object.kind + '/' + object.metadata.name + ' runs a Grafana image affected by CVE-2022-39328, fixed in 9.2.4. (see more at https://kubescape.io/docs/controls/c-0090/)'
