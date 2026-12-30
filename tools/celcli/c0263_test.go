@@ -121,10 +121,12 @@ func TestC0263(t *testing.T) {
 		{"alb empty listen-ports", m{class: "alb", arn: "arn", listenPorts: ""}, m{}, false},
 		{"alb listen-ports that is no list", m{class: "alb", arn: "arn", listenPorts: `{"HTTPS": 443}`}, m{}, false},
 		{"alb listen-ports that is not JSON", m{class: "alb", arn: "arn", listenPorts: `[{"HTTPS": 443}`}, m{}, false},
+		{"alb port with a leading zero", m{class: "alb", listenPorts: `[{"HTTPS": 0443}]`}, m{}, false},
 
 		{"nginx with a certificate", m{class: "nginx", arn: "arn", managed: "cert", preShared: "cert", appgw: "cert"}, m{}, false},
 		{"certificate without a class", m{arn: "arn", managed: "cert", preShared: "cert", appgw: "cert"}, m{}, false},
 		{"certificate with ingressClassName", m{arn: "arn"}, m{"ingressClassName": "alb"}, false},
+		{"alb class annotation with ingressClassName", m{class: "alb", arn: "arn"}, m{"ingressClassName": "nginx"}, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
