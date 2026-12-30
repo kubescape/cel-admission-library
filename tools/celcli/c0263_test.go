@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -38,6 +39,18 @@ func c0263Allowed(t *testing.T, object map[string]any) bool {
 			cel.MemberOverload("string_trim", []*cel.Type{cel.StringType}, cel.StringType,
 				cel.UnaryBinding(func(str ref.Val) ref.Val {
 					return types.String(strings.TrimSpace(string(str.(types.String))))
+				}))),
+		// findAll is from the Kubernetes CEL regex library.
+		cel.Function("findAll",
+			cel.MemberOverload("string_find_all_string",
+				[]*cel.Type{cel.StringType, cel.StringType}, cel.ListType(cel.StringType),
+				cel.BinaryBinding(func(str, pattern ref.Val) ref.Val {
+					re, err := regexp.Compile(string(pattern.(types.String)))
+					if err != nil {
+						return types.NewErr("%v", err)
+					}
+					return types.DefaultTypeAdapter.NativeToValue(
+						re.FindAllString(string(str.(types.String)), -1))
 				}))),
 	)
 	if err != nil {
@@ -112,10 +125,13 @@ func TestC0263(t *testing.T) {
 
 		{"alb certificate", m{class: "alb", arn: "arn"}, m{}, true},
 		{"alb empty certificate", m{class: "alb", arn: ""}, m{}, false},
+		{"alb certificate-arn with only commas", m{class: "alb", arn: " , "}, m{}, false},
 		{"alb without a certificate", m{class: "alb"}, m{}, false},
 		{"alb https listener", m{class: "alb", listenPorts: `[{"HTTPS":443}]`}, m{}, true},
 		{"alb both listeners", m{class: "alb", listenPorts: ` [ {"HTTP": 80}, {"HTTPS": 443} ] `}, m{}, true},
 		{"alb both listeners in one entry", m{class: "alb", listenPorts: `[{"HTTP": 80, "HTTPS": 443}]`}, m{}, true},
+		{"alb https port next to a longer http port", m{class: "alb", listenPorts: `[{"HTTP": 8080}, {"HTTPS": 80}]`}, m{}, true},
+		{"alb https port also given as http", m{class: "alb", listenPorts: `[{"HTTPS": 80}, {"HTTP": 80}]`}, m{}, false},
 		{"alb http listener", m{class: "alb", arn: "arn", listenPorts: `[{"HTTP": 80}]`}, m{}, false},
 		{"alb no listener", m{class: "alb", arn: "arn", listenPorts: `[]`}, m{}, false},
 		{"alb empty listen-ports", m{class: "alb", arn: "arn", listenPorts: ""}, m{}, false},
