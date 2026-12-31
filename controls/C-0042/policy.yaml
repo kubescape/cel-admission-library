@@ -22,14 +22,25 @@ spec:
       apiVersions: ["v1"]
       operations:  ["CREATE", "UPDATE"]
       resources:   ["jobs","cronjobs"]
+  variables:
+    # The containers that keep running: the main ones and the sidecars, which are init containers with restartPolicy
+    # Always. Other init containers stop before the pod starts its containers.
+    - expression: |
+        object.kind == 'Pod'
+          ? object.spec.containers + (has(object.spec.initContainers) ? object.spec.initContainers.filter(c, has(c.restartPolicy) && c.restartPolicy == 'Always') : [])
+          : object.kind in ['Deployment','ReplicaSet','DaemonSet','StatefulSet','Job']
+            ? object.spec.template.spec.containers + (has(object.spec.template.spec.initContainers) ? object.spec.template.spec.initContainers.filter(c, has(c.restartPolicy) && c.restartPolicy == 'Always') : [])
+            : object.kind == 'CronJob'
+              ? object.spec.jobTemplate.spec.template.spec.containers + (has(object.spec.jobTemplate.spec.template.spec.initContainers) ? object.spec.jobTemplate.spec.template.spec.initContainers.filter(c, has(c.restartPolicy) && c.restartPolicy == 'Always') : [])
+              : []
+      name: containers
   validations:
     - expression: >
         object.kind != 'Service' ||
         !has(object.spec.ports) || object.spec.ports.all(currentPort, currentPort.port != 22 && currentPort.port != 2222 && (!has(currentPort.targetPort) || (currentPort.targetPort != 22 && currentPort.targetPort != 2222)))
       message: "Services with ssh server(Port 22 and 2222) are denied! (see more at https://kubescape.io/docs/controls/c-0042/)"
     - expression: >
-        object.kind != 'Pod' ||
-        object.spec.containers.all(container, !has(container.ports) || container.ports.all(port,
+        variables.containers.all(container, !has(container.ports) || container.ports.all(port,
         ((
         !has(port.containerPort) ||
         (
@@ -41,33 +52,5 @@ spec:
           port.hostPort != 22 &&
           port.hostPort != 2222
         )))))
-      message: "Pods having containers running ssh server are not allowed! (see more at https://kubescape.io/docs/controls/c-0042/)"
-    - expression: >
-        ['Deployment','ReplicaSet','DaemonSet','StatefulSet','Job'].all(kind, object.kind != kind) ||
-        object.spec.template.spec.containers.all(container, !has(container.ports) || container.ports.all(port,
-        ((
-        !has(port.containerPort) ||
-        (
-          port.containerPort != 22 &&
-          port.containerPort != 2222
-        )) && (
-        !has(port.hostPort) ||
-        (
-          port.hostPort != 22 &&
-          port.hostPort != 2222
-        )))))
-      message: "Workloads having containers running ssh server are not allowed! (see more at https://kubescape.io/docs/controls/c-0042/)"
-    - expression: >
-        object.kind != 'CronJob' || object.spec.jobTemplate.spec.template.spec.containers.all(container, !has(container.ports) || container.ports.all(port,
-        ((
-        !has(port.containerPort) ||
-        (
-          port.containerPort != 22 &&
-          port.containerPort != 2222
-        )) && (
-        !has(port.hostPort) ||
-        (
-          port.hostPort != 22 &&
-          port.hostPort != 2222
-        )))))
-      message: "CronJob having containers running ssh server are not allowed! (see more at https://kubescape.io/docs/controls/c-0042/)"
+      messageExpression: >
+        object.kind + '/' + object.metadata.name + ' has a container with an ssh port (22 or 2222), which is not allowed! (see more at https://kubescape.io/docs/controls/c-0042/)'

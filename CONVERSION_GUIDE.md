@@ -69,7 +69,7 @@ object.spec.containers
   + (has(object.spec.ephemeralContainers) ? object.spec.ephemeralContainers : [])
 ```
 
-C-0198, C-0199, C-0200, C-0201, and C-0210 all do this. C-0017 and C-0046, which used to walk only the main containers list, now cover all three as well (C-0046 in #125, C-0017 in #137). C-0042 and a few other older controls still walk only `containers`; treat them as migration targets, not as examples.
+C-0198, C-0199, C-0200, C-0201, and C-0210 all do this. C-0017 and C-0046, which used to walk only the main containers list, now cover all three as well (C-0046 in #125, C-0017 in #137). A few older controls still walk only `containers`; treat them as migration targets, not as examples. C-0042 is an exception on purpose: it checks ports, so it walks the containers and the sidecars (init containers with `restartPolicy: Always`), but not the init containers that stop before the containers start.
 
 ## 4. `failurePolicy` vs binding `validationActions`
 

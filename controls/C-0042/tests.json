@@ -144,5 +144,37 @@
         "field_change_list": [
             "spec.template.spec.containers.[0].ports.[0].containerPort=223"
         ]
+    },
+    {
+        "name": "Pod having a sidecar with containerPort 22 is blocked",
+        "template": "pod.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "spec.initContainers.[0].name=ssh",
+            "spec.initContainers.[0].image=alpine",
+            "spec.initContainers.[0].restartPolicy=Always",
+            "spec.initContainers.[0].ports.[0].containerPort=22"
+        ]
+    },
+    {
+        "name": "Pod having an init container with containerPort 22 is allowed, it stops before the containers start",
+        "template": "pod.yaml",
+        "expected": "pass",
+        "field_change_list": [
+            "spec.initContainers.[0].name=ssh",
+            "spec.initContainers.[0].image=alpine",
+            "spec.initContainers.[0].ports.[0].containerPort=22"
+        ]
+    },
+    {
+        "name": "Deployment having a sidecar with containerPort 22 is blocked",
+        "template": "deployment.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "spec.template.spec.initContainers.[0].name=ssh",
+            "spec.template.spec.initContainers.[0].image=alpine",
+            "spec.template.spec.initContainers.[0].restartPolicy=Always",
+            "spec.template.spec.initContainers.[0].ports.[0].containerPort=22"
+        ]
     }
 ]
