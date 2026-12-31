@@ -93,6 +93,14 @@
         ]
     },
     {
+        "name": "Ingress of the class alb with a form feed in listen-ports is blocked, the controller cannot parse it",
+        "template": "ingress.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "metadata.annotations={\"kubernetes.io/ingress.class\": \"alb\", \"alb.ingress.kubernetes.io/listen-ports\": \"[{\\\"HTTPS\\\":\\f443}]\"}"
+        ]
+    },
+    {
         "name": "Ingress of another class with a certificate-arn is blocked, its controller ignores it",
         "template": "ingress.yaml",
         "expected": "fail",
