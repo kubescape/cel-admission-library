@@ -39,12 +39,13 @@ spec:
     # Whether the AWS Load Balancer Controller opens an HTTPS listener. Without listen-ports it does if there is a
     # certificate-arn. listen-ports is a JSON list such as [{"HTTP": 80}, {"HTTPS": 443}]. For an HTTPS port, the
     # controller uses the certificate-arn or finds a certificate by the host name. It keeps one protocol per port, so
-    # a port only counts as HTTPS if no entry gives it as HTTP.
+    # a port only counts as HTTPS if no entry gives it as HTTP. JSON whitespace is \s without the form feed.
     - name: albHttps
       expression: >
         !('alb.ingress.kubernetes.io/listen-ports' in variables.annotations)
           ? 'alb.ingress.kubernetes.io/certificate-arn' in variables.certificates
-          : variables.listenPorts.matches('^\\s*\\[\\s*\\{\\s*"HTTPS?"\\s*:\\s*[1-9][0-9]*(\\s*(,|\\}\\s*,\\s*\\{)\\s*"HTTPS?"\\s*:\\s*[1-9][0-9]*)*\\s*\\}\\s*\\]\\s*$') &&
+          : !variables.listenPorts.contains('\f') &&
+            variables.listenPorts.matches('^\\s*\\[\\s*\\{\\s*"HTTPS?"\\s*:\\s*[1-9][0-9]*(\\s*(,|\\}\\s*,\\s*\\{)\\s*"HTTPS?"\\s*:\\s*[1-9][0-9]*)*\\s*\\}\\s*\\]\\s*$') &&
             variables.listenPorts.findAll('[0-9]+').exists(port,
               variables.listenPorts.matches('"HTTPS"\\s*:\\s*' + port + '\\b') &&
               !variables.listenPorts.matches('"HTTP"\\s*:\\s*' + port + '\\b'))
