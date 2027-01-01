@@ -1,0 +1,406 @@
+[
+  {
+    "name": "limits below the ceilings are allowed",
+    "template": "agent-worker-pool.yaml",
+    "param_template": "worker-config-ceilings.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"template\":{\"resources\":{\"limits\":{\"cpu\":\"500m\",\"memory\":\"256Mi\"}}}}"
+    ]
+  },
+  {
+    "name": "limits equal to the ceilings are allowed",
+    "template": "agent-worker-pool.yaml",
+    "param_template": "worker-config-ceilings.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"template\":{\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"512Mi\"}}}}"
+    ]
+  },
+  {
+    "name": "limits given as plain numbers are allowed",
+    "template": "agent-worker-pool.yaml",
+    "param_template": "worker-config-ceilings.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"template\":{\"resources\":{\"limits\":{\"cpu\":1,\"memory\":268435456}}}}"
+    ]
+  },
+  {
+    "name": "CPU limit in nanocores equal to the ceiling is allowed",
+    "template": "agent-worker-pool.yaml",
+    "param_template": "worker-config-ceilings.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"template\":{\"resources\":{\"limits\":{\"cpu\":\"1000000n\",\"memory\":\"256Mi\"}}}}"
+    ]
+  },
+  {
+    "name": "CPU limit in microcores below the ceiling is allowed",
+    "template": "agent-worker-pool.yaml",
+    "param_template": "worker-config-ceilings.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"template\":{\"resources\":{\"limits\":{\"cpu\":\"500000u\",\"memory\":\"256Mi\"}}}}"
+    ]
+  },
+  {
+    "name": "memory limit in other units equal to the ceiling is allowed",
+    "template": "agent-worker-pool.yaml",
+    "param_template": "worker-config-ceilings.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"template\":{\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"0.5Gi\"}}}}"
+    ]
+  },
+  {
+    "name": "memory limit in kibibytes equal to the ceiling is allowed",
+    "template": "agent-worker-pool.yaml",
+    "param_template": "worker-config-ceilings.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"template\":{\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"524288Ki\"}}}}"
+    ]
+  },
+  {
+    "name": "CPU limit above the ceiling is denied",
+    "template": "agent-worker-pool.yaml",
+    "param_template": "worker-config-ceilings.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"template\":{\"resources\":{\"limits\":{\"cpu\":\"3\",\"memory\":\"256Mi\"}}}}"
+    ]
+  },
+  {
+    "name": "CPU limit in millicores above the ceiling is denied",
+    "template": "agent-worker-pool.yaml",
+    "param_template": "worker-config-ceilings.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"template\":{\"resources\":{\"limits\":{\"cpu\":\"1500m\",\"memory\":\"256Mi\"}}}}"
+    ]
+  },
+  {
+    "name": "CPU limit one millicore above the ceiling is denied",
+    "template": "agent-worker-pool.yaml",
+    "param_template": "worker-config-ceilings.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"template\":{\"resources\":{\"limits\":{\"cpu\":\"1001m\",\"memory\":\"256Mi\"}}}}"
+    ]
+  },
+  {
+    "name": "CPU limit with a large suffix above the ceiling is denied",
+    "template": "agent-worker-pool.yaml",
+    "param_template": "worker-config-ceilings.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"template\":{\"resources\":{\"limits\":{\"cpu\":\"2k\",\"memory\":\"256Mi\"}}}}"
+    ]
+  },
+  {
+    "name": "CPU limit given as a number above the ceiling is denied",
+    "template": "agent-worker-pool.yaml",
+    "param_template": "worker-config-ceilings.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"template\":{\"resources\":{\"limits\":{\"cpu\":2,\"memory\":\"256Mi\"}}}}"
+    ]
+  },
+  {
+    "name": "memory limit above the ceiling is denied",
+    "template": "agent-worker-pool.yaml",
+    "param_template": "worker-config-ceilings.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"template\":{\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"1Gi\"}}}}"
+    ]
+  },
+  {
+    "name": "memory limit in bytes above the ceiling is denied",
+    "template": "agent-worker-pool.yaml",
+    "param_template": "worker-config-ceilings.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"template\":{\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":1073741824}}}}"
+    ]
+  },
+  {
+    "name": "memory limit one byte above the ceiling is denied",
+    "template": "agent-worker-pool.yaml",
+    "param_template": "worker-config-ceilings.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"template\":{\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"536870913\"}}}}"
+    ]
+  },
+  {
+    "name": "both limits above the ceilings are denied",
+    "template": "agent-worker-pool.yaml",
+    "param_template": "worker-config-ceilings.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"template\":{\"resources\":{\"limits\":{\"cpu\":\"3\",\"memory\":\"1Gi\"}}}}"
+    ]
+  },
+  {
+    "name": "missing CPU limit is denied",
+    "template": "agent-worker-pool.yaml",
+    "param_template": "worker-config-ceilings.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"template\":{\"resources\":{\"limits\":{\"memory\":\"256Mi\"}}}}"
+    ]
+  },
+  {
+    "name": "missing memory limit is denied",
+    "template": "agent-worker-pool.yaml",
+    "param_template": "worker-config-ceilings.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"template\":{\"resources\":{\"limits\":{\"cpu\":\"1\"}}}}"
+    ]
+  },
+  {
+    "name": "empty CPU limit is denied",
+    "template": "agent-worker-pool.yaml",
+    "param_template": "worker-config-ceilings.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"template\":{\"resources\":{\"limits\":{\"cpu\":\"\",\"memory\":\"256Mi\"}}}}"
+    ]
+  },
+  {
+    "name": "null CPU limit is denied",
+    "template": "agent-worker-pool.yaml",
+    "param_template": "worker-config-ceilings.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"template\":{\"resources\":{\"limits\":{\"cpu\":null,\"memory\":\"256Mi\"}}}}"
+    ]
+  },
+  {
+    "name": "empty memory limit is denied",
+    "template": "agent-worker-pool.yaml",
+    "param_template": "worker-config-ceilings.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"template\":{\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"\"}}}}"
+    ]
+  },
+  {
+    "name": "null memory limit is denied",
+    "template": "agent-worker-pool.yaml",
+    "param_template": "worker-config-ceilings.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"template\":{\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":null}}}}"
+    ]
+  },
+  {
+    "name": "CPU limit that is not a quantity is denied",
+    "template": "agent-worker-pool.yaml",
+    "param_template": "worker-config-ceilings.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"template\":{\"resources\":{\"limits\":{\"cpu\":\"abc\",\"memory\":\"256Mi\"}}}}"
+    ]
+  },
+  {
+    "name": "memory limit that is not a quantity is denied",
+    "template": "agent-worker-pool.yaml",
+    "param_template": "worker-config-ceilings.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"template\":{\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"lots\"}}}}"
+    ]
+  },
+  {
+    "name": "WorkerPool without a template is denied",
+    "template": "agent-worker-pool.yaml",
+    "param_template": "worker-config-ceilings.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}"
+    ]
+  },
+  {
+    "name": "template without resources is denied",
+    "template": "agent-worker-pool.yaml",
+    "param_template": "worker-config-ceilings.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"template\":{}}"
+    ]
+  },
+  {
+    "name": "requests without limits are denied",
+    "template": "agent-worker-pool.yaml",
+    "param_template": "worker-config-ceilings.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"template\":{\"resources\":{\"requests\":{\"cpu\":\"500m\",\"memory\":\"256Mi\"}}}}"
+    ]
+  },
+  {
+    "name": "empty limits are denied",
+    "template": "agent-worker-pool.yaml",
+    "param_template": "worker-config-ceilings.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"template\":{\"resources\":{\"limits\":{}}}}"
+    ]
+  },
+  {
+    "name": "with only a CPU ceiling, a missing memory limit is allowed",
+    "template": "agent-worker-pool.yaml",
+    "param_template": "worker-config-cpu-ceiling.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"template\":{\"resources\":{\"limits\":{\"cpu\":\"1\"}}}}"
+    ]
+  },
+  {
+    "name": "with only a CPU ceiling, a large memory limit is allowed",
+    "template": "agent-worker-pool.yaml",
+    "param_template": "worker-config-cpu-ceiling.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"template\":{\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"1Ti\"}}}}"
+    ]
+  },
+  {
+    "name": "with only a CPU ceiling, a CPU limit above it is denied",
+    "template": "agent-worker-pool.yaml",
+    "param_template": "worker-config-cpu-ceiling.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"template\":{\"resources\":{\"limits\":{\"cpu\":\"3\",\"memory\":\"256Mi\"}}}}"
+    ]
+  },
+  {
+    "name": "with only a CPU ceiling, a missing CPU limit is denied",
+    "template": "agent-worker-pool.yaml",
+    "param_template": "worker-config-cpu-ceiling.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"template\":{\"resources\":{\"limits\":{\"memory\":\"256Mi\"}}}}"
+    ]
+  },
+  {
+    "name": "with only a memory ceiling, a missing CPU limit is allowed",
+    "template": "agent-worker-pool.yaml",
+    "param_template": "worker-config-memory-ceiling.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"template\":{\"resources\":{\"limits\":{\"memory\":\"256Mi\"}}}}"
+    ]
+  },
+  {
+    "name": "with only a memory ceiling, a large CPU limit is allowed",
+    "template": "agent-worker-pool.yaml",
+    "param_template": "worker-config-memory-ceiling.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"template\":{\"resources\":{\"limits\":{\"cpu\":\"2k\",\"memory\":\"256Mi\"}}}}"
+    ]
+  },
+  {
+    "name": "with only a memory ceiling, a memory limit above it is denied",
+    "template": "agent-worker-pool.yaml",
+    "param_template": "worker-config-memory-ceiling.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"template\":{\"resources\":{\"limits\":{\"cpu\":\"1\",\"memory\":\"1Gi\"}}}}"
+    ]
+  },
+  {
+    "name": "with only a memory ceiling, a missing memory limit is denied",
+    "template": "agent-worker-pool.yaml",
+    "param_template": "worker-config-memory-ceiling.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"template\":{\"resources\":{\"limits\":{\"cpu\":\"1\"}}}}"
+    ]
+  },
+  {
+    "name": "without ceilings, any limits are allowed",
+    "template": "agent-worker-pool.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"template\":{\"resources\":{\"limits\":{\"cpu\":\"2k\",\"memory\":\"1Ti\"}}}}"
+    ]
+  },
+  {
+    "name": "without ceilings, missing limits are allowed",
+    "template": "agent-worker-pool.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}"
+    ]
+  },
+  {
+    "name": "without a parameter object, WorkerPool is allowed",
+    "template": "agent-worker-pool.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}"
+    ],
+    "binding_template": "policy-binding-without-params.yaml",
+    "omit_param_ref": true
+  },
+  {
+    "name": "with a configuration without settings, WorkerPool is allowed",
+    "template": "agent-worker-pool.yaml",
+    "param_template": "agent-config-no-settings.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}"
+    ]
+  },
+  {
+    "name": "with ceilings of zero, zero limits are allowed",
+    "template": "agent-worker-pool.yaml",
+    "param_template": "worker-config-zero-ceiling.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"template\":{\"resources\":{\"limits\":{\"cpu\":\"0\",\"memory\":\"0\"}}}}"
+    ]
+  },
+  {
+    "name": "with a CPU ceiling of zero, a small CPU limit is denied",
+    "template": "agent-worker-pool.yaml",
+    "param_template": "worker-config-zero-ceiling.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"template\":{\"resources\":{\"limits\":{\"cpu\":\"1m\",\"memory\":\"0\"}}}}"
+    ]
+  },
+  {
+    "name": "with a memory ceiling of zero, a small memory limit is denied",
+    "template": "agent-worker-pool.yaml",
+    "param_template": "worker-config-zero-ceiling.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"template\":{\"resources\":{\"limits\":{\"cpu\":\"0\",\"memory\":\"1\"}}}}"
+    ]
+  },
+  {
+    "name": "with ceilings of zero, missing limits are denied",
+    "template": "agent-worker-pool.yaml",
+    "param_template": "worker-config-zero-ceiling.yaml",
+    "expected": "fail",
+    "field_change_list": [
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}"
+    ]
+  },
+  {
+    "name": "other kinds are not affected",
+    "template": "agent-sandbox-template.yaml",
+    "param_template": "worker-config-ceilings.yaml",
+    "expected": "pass",
+    "field_change_list": [
+      "spec={\"podTemplate\":{\"spec\":{\"runtimeClassName\":\"gvisor\",\"containers\":[{\"name\":\"actor\",\"image\":\"gcr.io/example/actor@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"resources\":{\"limits\":{\"cpu\":\"100\",\"memory\":\"1Ti\"}}}]}}}"
+    ]
+  }
+]

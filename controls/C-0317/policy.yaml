@@ -1,0 +1,43 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: kubescape-c-0317-agent-substrate-worker-pod-resource-ceilings
+  labels:
+    controlId: C-0317
+  annotations:
+    controlUrl: https://kubescape.io/docs/controls/c-0317/
+spec:
+  failurePolicy: Fail
+  paramKind:
+    apiVersion: kubescape.io/v1
+    kind: ControlConfiguration
+  matchConstraints:
+    resourceRules:
+    - apiGroups: ["ate.dev"]
+      apiVersions: ["v1alpha1", "v1"]
+      operations: ["CREATE", "UPDATE"]
+      resources: ["workerpools"]
+  variables:
+  # The limit as a string, or '' when it is missing, null or empty.
+  - name: cpuLimit
+    expression: >-
+      has(object.spec.template) && has(object.spec.template.resources) && has(object.spec.template.resources.limits) &&
+      'cpu' in object.spec.template.resources.limits && object.spec.template.resources.limits['cpu'] != null
+      ? string(object.spec.template.resources.limits['cpu']) : ''
+  - name: memoryLimit
+    expression: >-
+      has(object.spec.template) && has(object.spec.template.resources) && has(object.spec.template.resources.limits) &&
+      'memory' in object.spec.template.resources.limits && object.spec.template.resources.limits['memory'] != null
+      ? string(object.spec.template.resources.limits['memory']) : ''
+  validations:
+  # Like the Rego rule, a ceiling only applies once it is configured. Then the limit must be set and within it.
+  - expression: >-
+      params == null || !has(params.settings) || !has(params.settings.cpuLimitMax) ||
+      (variables.cpuLimit != '' && isQuantity(variables.cpuLimit) &&
+        quantity(variables.cpuLimit).compareTo(quantity(string(params.settings.cpuLimitMax))) != 1)
+    message: A WorkerPool must set a valid Worker Pod CPU limit in spec.template.resources.limits.cpu that does not exceed cpuLimitMax.
+  - expression: >-
+      params == null || !has(params.settings) || !has(params.settings.memoryLimitMax) || string(params.settings.memoryLimitMax) == '' ||
+      (variables.memoryLimit != '' && isQuantity(variables.memoryLimit) &&
+        quantity(variables.memoryLimit).compareTo(quantity(string(params.settings.memoryLimitMax))) != 1)
+    message: A WorkerPool must set a valid Worker Pod memory limit in spec.template.resources.limits.memory that does not exceed memoryLimitMax.
