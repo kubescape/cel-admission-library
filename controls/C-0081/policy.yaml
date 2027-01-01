@@ -14,6 +14,26 @@ spec:
       apiVersions: ["v1"]
       operations:  ["CREATE", "UPDATE"]
       resources:   ["deployments"]
+  matchConditions:
+    # matchConstraints can only narrow by kind, so without this every Deployment in a
+    # cluster enters this control. They all pass, because the validation below is
+    # vacuously true for anything that is not an Argo CD image, but a Deployment that
+    # was never in scope should not be counted as having satisfied the control.
+    #
+    # This is the same predicate the validation uses, on purpose. If the gate were
+    # looser than the check, a Deployment running myargocd:v1.8.7 would get in and then
+    # be excused, which is the vacuous pass this condition exists to remove. The Rego
+    # filter is the looser one (a plain argocd:v substring, containers only), so it is
+    # being tightened to match.
+    #
+    # The containers variable is not available in matchConditions, so initContainers is
+    # joined in here again. It is has() guarded because it is optional.
+    - name: only-argocd-images
+      expression: >
+        (object.spec.template.spec.containers +
+        (has(object.spec.template.spec.initContainers) ? object.spec.template.spec.initContainers : [])
+        ).exists(container,
+          container.image.contains('/argocd:v') || container.image.startsWith('argocd:v'))
   variables:
     - expression: |
         object.kind == 'Deployment'
