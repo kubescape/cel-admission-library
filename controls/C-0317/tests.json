@@ -32,7 +32,7 @@
     "param_template": "worker-config-ceilings.yaml",
     "expected": "pass",
     "field_change_list": [
-      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"template\":{\"resources\":{\"limits\":{\"cpu\":\"1000000n\",\"memory\":\"256Mi\"}}}}"
+      "spec={\"replicas\":1,\"workerImage\":\"gcr.io/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"template\":{\"resources\":{\"limits\":{\"cpu\":\"1000000000n\",\"memory\":\"256Mi\"}}}}"
     ]
   },
   {

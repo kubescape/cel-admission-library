@@ -24,7 +24,7 @@ When `cpuLimitMax` is set, this Policy denies a WorkerPool when `spec.template.r
 
 When `memoryLimitMax` is set, it denies a WorkerPool in the same way for `spec.template.resources.limits.memory` and `memoryLimitMax`.
 
-Quantities are compared by value, so `1`, `1000m`, `1000000n` and `1k` of a CPU are the same limit. Only `limits` count, not `requests`. With no ceiling set, or no parameter object bound, the policy allows every WorkerPool, as the Rego control does.
+Quantities are compared by value, so `1`, `1000m` and `1000000000n` of a CPU are the same limit. Only `limits` count, not `requests`. With no ceiling set, or no parameter object bound, the policy allows every WorkerPool, as the Rego control does.
 
 ## Implementing this policy in the Cluster:
 [Refer here for using the policy in the cluster](https://github.com/kubescape/cel-admission-library#using-the-library)
