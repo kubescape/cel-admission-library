@@ -223,5 +223,141 @@
         "field_change_list": [
             "data.log_level=debug"
         ]
+    },
+    {
+        "name": "Pod with an AWS access key ID as the value of a non-sensitive key name is denied",
+        "template": "pod.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "spec.containers.[0].env=[{\"name\":\"DB_URL\",\"value\":\"AKIAIOSFODNN7EXAMPLE\"}]"
+        ]
+    },
+    {
+        "name": "Pod with a GitHub token as the value of a non-sensitive key name is denied",
+        "template": "pod.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "spec.containers.[0].env=[{\"name\":\"DB_URL\",\"value\":\"ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}]"
+        ]
+    },
+    {
+        "name": "Pod with a Google API key as the value of a non-sensitive key name is denied",
+        "template": "pod.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "spec.containers.[0].env=[{\"name\":\"DB_URL\",\"value\":\"AIzaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}]"
+        ]
+    },
+    {
+        "name": "Pod with a Slack token as the value of a non-sensitive key name is denied",
+        "template": "pod.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "spec.containers.[0].env=[{\"name\":\"DB_URL\",\"value\":\"xoxb-1234567890\"}]"
+        ]
+    },
+    {
+        "name": "Pod with a lowercase bearer token as the value of a non-sensitive key name is denied",
+        "template": "pod.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "spec.containers.[0].env=[{\"name\":\"AUTH_HEADER\",\"value\":\"bearer abc123def\"}]"
+        ]
+    },
+    {
+        "name": "Pod with a lowercase private key header as the value of a non-sensitive key name is denied",
+        "template": "pod.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "spec.containers.[0].env=[{\"name\":\"TLS_PEM\",\"value\":\"-----begin rsa private key-----\"}]"
+        ]
+    },
+    {
+        "name": "Pod with a value that matches no sensitiveValues entry is allowed",
+        "template": "pod.yaml",
+        "expected": "pass",
+        "field_change_list": [
+            "spec.containers.[0].env=[{\"name\":\"LOG_LEVEL\",\"value\":\"debug\"}]"
+        ]
+    },
+    {
+        "name": "Pod with a sensitive key name and a file path as the value is allowed",
+        "template": "pod.yaml",
+        "expected": "pass",
+        "field_change_list": [
+            "spec.containers.[0].env=[{\"name\":\"db_password_file\",\"value\":\"/run/secrets/db_password\"}]"
+        ]
+    },
+    {
+        "name": "Pod with a file path that matches a sensitiveValues entry is allowed",
+        "template": "pod.yaml",
+        "expected": "pass",
+        "field_change_list": [
+            "spec.containers.[0].env=[{\"name\":\"SIGNING_CONFIG\",\"value\":\"/etc/JWT/config\"}]"
+        ]
+    },
+    {
+        "name": "Pod with a relative path that matches a sensitiveValues entry is denied",
+        "template": "pod.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "spec.containers.[0].env=[{\"name\":\"SIGNING_CONFIG\",\"value\":\"etc/jwt/config\"}]"
+        ]
+    },
+    {
+        "name": "Pod having initContainer with a lowercase bearer token as the value is denied",
+        "template": "pod-with-init-container.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "spec.initContainers.[0].env=[{\"name\":\"AUTH_HEADER\",\"value\":\"bearer abc123def\"}]"
+        ]
+    },
+    {
+        "name": "Pod having initContainer with a sensitive key name and a file path as the value is allowed",
+        "template": "pod-with-init-container.yaml",
+        "expected": "pass",
+        "field_change_list": [
+            "spec.initContainers.[0].env=[{\"name\":\"token_file\",\"value\":\"/var/run/secrets/token\"}]"
+        ]
+    },
+    {
+        "name": "Deployment with sensitive key names and file paths as the values is allowed",
+        "template": "deployment.yaml",
+        "expected": "pass",
+        "field_change_list": [
+            "spec.template.spec.containers.[0].env=[{\"name\":\"METALLB_ML_SECRET_KEY_PATH\",\"value\":\"/etc/ml_secret_key\"},{\"name\":\"SOME_TOKEN_PATH\",\"value\":\"/var/run/secrets/token\"}]"
+        ]
+    },
+    {
+        "name": "Deployment with a lowercase bearer token as the value of a non-sensitive key name is denied",
+        "template": "deployment.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "spec.template.spec.containers.[0].env=[{\"name\":\"AUTH_HEADER\",\"value\":\"bearer abc123def\"}]"
+        ]
+    },
+    {
+        "name": "ConfigMap with an AWS access key ID as the value of a non-sensitive key name is denied",
+        "template": "configmap.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "data.db_url=AKIAIOSFODNN7EXAMPLE"
+        ]
+    },
+    {
+        "name": "ConfigMap with a value that differs in case from a sensitiveValues entry is allowed, as in the Rego rule",
+        "template": "configmap.yaml",
+        "expected": "pass",
+        "field_change_list": [
+            "data.auth_header=bearer abc123"
+        ]
+    },
+    {
+        "name": "ConfigMap with a file path that matches a sensitiveValues entry is denied, as in the Rego rule",
+        "template": "configmap.yaml",
+        "expected": "fail",
+        "field_change_list": [
+            "data.signing_config=/etc/JWT/config"
+        ]
     }
 ]
